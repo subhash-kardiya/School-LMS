@@ -1,0 +1,85 @@
+.exam-flow-modern {
+    --ef-bg: #f4f7fb;
+    --ef-card: #ffffff;
+    --ef-text: #0f172a;
+    --ef-muted: #64748b;
+    --ef-border: #e2e8f0;
+    --ef-primary: #0b5ed7;
+    --ef-accent: #0ea5e9;
+    background: radial-gradient(1200px 600px at 0% -10%, #dbeafe 0%, transparent 45%), var(--ef-bg);
+}
+
+.exam-flow-modern .card {
+    border: 1px solid var(--ef-border);
+    border-radius: 16px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+}
+
+.exam-flow-modern .card-header {
+    background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
+    border-bottom: 1px solid var(--ef-border);
+    padding: 14px 18px;
+}
+
+.exam-flow-modern .flow-title {
+    color: var(--ef-text);
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.exam-flow-modern .flow-steps {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.exam-flow-modern .flow-steps .btn {
+    border-radius: 999px;
+    font-weight: 600;
+    padding: 6px 14px;
+}
+
+.exam-flow-modern .form-label {
+    color: #334155;
+    font-weight: 600;
+}
+
+.exam-flow-modern .form-control,
+.exam-flow-modern .form-select {
+    border-radius: 10px;
+    border-color: #cbd5e1;
+    min-height: 42px;
+}
+
+.exam-flow-modern .table {
+    margin-bottom: 0;
+}
+
+.exam-flow-modern .table thead th {
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 700;
+    border-bottom: 1px solid var(--ef-border);
+}
+
+.exam-flow-modern .table tbody tr:hover {
+    background: #f8fbff;
+}
+
+.exam-flow-modern .btn-primary-fancy {
+    background: linear-gradient(135deg, var(--ef-primary), var(--ef-accent));
+    border: none;
+    color: #fff;
+}
+
+.exam-flow-modern .btn-primary-fancy:hover {
+    filter: brightness(0.96);
+    color: #fff;
+}
+
+@media (max-width: 768px) {
+    .exam-flow-modern .flow-steps {
+        width: 100%;
+    }
+}

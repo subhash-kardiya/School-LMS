@@ -177,9 +177,13 @@ class ExamController extends Controller
             ->where('status', 1)
             ->where('type', 'lecture')
             ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                $q->where('academic_year_id', $activeAcademicYearId);
-            })
-            ->get(['class_id', 'section_id', 'subject_id']);
+                // timetables don't currently store year; restrict via related class
+                $q->whereHas('section.class', function ($classQ) use ($activeAcademicYearId) {
+                    $classQ->where('academic_year_id', $activeAcademicYearId);
+                });
+            });
+
+        $lectureAssignments = $lectureAssignments->get(['class_id', 'section_id', 'subject_id']);
 
         if ($lectureAssignments->isNotEmpty()) {
             $lectureClassIds = $lectureAssignments->pluck('class_id')->filter()->unique()->values();
@@ -460,7 +464,11 @@ public function getAvailableRooms(Request $request)
                     ->where('section_id', $data['section_id'])
                     ->where('status', 1)
                     ->where('type', 'lecture')
-                    ->where('academic_year_id', $data['academic_year_id']);
+                    ->when($data['academic_year_id'], function ($q) use ($data) {
+                        $q->whereHas('section.class', function ($classQ) use ($data) {
+                            $classQ->where('academic_year_id', $data['academic_year_id']);
+                        });
+                    });
                 if (!$isAllSubjectsExam && $subjectId) {
                     $lectureQuery->where('subject_id', $subjectId);
                 }

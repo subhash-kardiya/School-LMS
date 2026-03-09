@@ -352,6 +352,12 @@ class AttendanceController extends Controller
         $markedCount = $presentCount + $absentCount;
         $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
+        // override using daily totals so the percent card matches
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $absentCount = (int) ($dailyCounts['absent'] ?? 0);
+        $markedCount = $presentCount + $absentCount;
+        $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
+
         return view('attendance.mark', compact(
             'classes',
             'sections',
@@ -492,8 +498,17 @@ class AttendanceController extends Controller
             $classIdInt,
             $sectionIdInt
         );
-        $presentCount = (int) ($monthlyData['counts']['present'] ?? 0);
-        $absentCount = (int) ($monthlyData['counts']['absent'] ?? 0);
+
+        // use daily totals for the summary cards
+        $dailyCounts = $this->buildDailyCounts(
+            $students,
+            Carbon::today()->toDateString(),
+            $academicYearId,
+            $classIdInt,
+            $sectionIdInt
+        );
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $absentCount = (int) ($dailyCounts['absent'] ?? 0);
         $markedCount = $presentCount + $absentCount;
         $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
@@ -501,7 +516,7 @@ class AttendanceController extends Controller
             'daysInMonth' => count($monthlyData['days']),
             'totalStudents' => $students->count(),
             'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
-            'counts' => $monthlyData['counts'],
+            'counts' => $dailyCounts,
             'percent' => $percent,
         ])->render();
 
@@ -632,8 +647,8 @@ class AttendanceController extends Controller
             $selectedClass ? (int) $selectedClass : null,
             $selectedSection ? (int) $selectedSection : null
         );
-        $presentCount = (int) ($monthlyData['counts']['present'] ?? 0);
-        $absentCount = (int) ($monthlyData['counts']['absent'] ?? 0);
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $absentCount = (int) ($dailyCounts['absent'] ?? 0);
         $markedCount = $presentCount + $absentCount;
         $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
@@ -689,8 +704,17 @@ class AttendanceController extends Controller
             $classIdInt,
             $sectionIdInt
         );
-        $presentCount = (int) ($monthlyData['counts']['present'] ?? 0);
-        $absentCount = (int) ($monthlyData['counts']['absent'] ?? 0);
+
+        // use today's attendance for the summary cards instead of whole month totals
+        $dailyCounts = $this->buildDailyCounts(
+            $students,
+            Carbon::today()->toDateString(),
+            $academicYearId,
+            $classIdInt,
+            $sectionIdInt
+        );
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $absentCount = (int) ($dailyCounts['absent'] ?? 0);
         $markedCount = $presentCount + $absentCount;
         $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
@@ -698,7 +722,7 @@ class AttendanceController extends Controller
             'daysInMonth' => count($monthlyData['days']),
             'totalStudents' => $students->count(),
             'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
-            'counts' => $monthlyData['counts'],
+            'counts' => $dailyCounts,
             'percent' => $percent,
         ])->render();
 

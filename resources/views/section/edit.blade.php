@@ -24,10 +24,10 @@
                     <div class="card-body p-4">
                         @if ($errors->any())
                             <div class="alert alert-danger">
-                                Please Fix the hignlighted fields and try again.
+                                Please fix the highlighted fields and try again.
                             </div>
                         @endif
-                        <form action="{{ route('section.update', $section->id) }}" method="POST">
+                        <form action="{{ route('section.update', $section->id) }}" method="POST" novalidate>
                             @csrf
                             @method('PUT')
 
@@ -36,7 +36,7 @@
                             <!-- Form Fields -->
                             <div class="row g-4 mb-4">
                                 <!-- Section Name -->
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="name" class="form-label fw-semibold ">Section Name</label>
                                     <input type="text" class="form-control shadow-sm @error('name') is-invalid @enderror"
                                         name="name" value="{{ old('name', $section->name) }}"
@@ -47,7 +47,7 @@
                                 </div>
 
                                 <!-- Assigned Class -->
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="class_id" class="form-label fw-semibold">Assigned Class</label>
                                     <select name="class_id"
                                         class="form-select shadow-sm @error('class_id') is-invalid @enderror">
@@ -65,19 +65,22 @@
                                 </div>
 
                                 <!-- Capacity -->
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="capacity" class="form-label fw-semibold">Capacity</label>
                                     <input type="number"
                                         class="form-control shadow-sm @error('capacity') is-invalid @enderror"
-                                        name="capacity" min="1" value="{{ old('capacity', $section->capacity) }}"
-                                        placeholder="e.g. 40">
+                                        name="capacity"
+                                        value="{{ old('capacity', $section->capacity) }}" placeholder="e.g. 40">
+                                    {{-- @if (($currentStudentsCount ?? 0) > 0)
+                                        <small class="text-muted">Minimum allowed capacity is {{ $currentStudentsCount }} because {{ $currentStudentsCount }} student(s) are already assigned.</small>
+                                    @endif --}}
                                     @error('capacity')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
                                 </div>
 
                                 <!-- Status -->
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="status" class="form-label fw-semibold">Status</label>
                                     <select name="status"
                                         class="form-select shadow-sm @error('status') is-invalid @enderror">

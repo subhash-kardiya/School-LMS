@@ -493,6 +493,152 @@ function bindSubjectOptionsByClass(container) {
     filterSubjects();
 }
 
+function getAppConfirmElements() {
+    const modalEl = document.getElementById("appConfirmModal");
+    if (!modalEl || !window.bootstrap) return null;
+
+    return {
+        modalEl,
+        titleEl: document.getElementById("appConfirmTitle"),
+        messageEl: document.getElementById("appConfirmMessage"),
+        okBtn: document.getElementById("appConfirmOkBtn"),
+        cancelBtn: document.getElementById("appConfirmCancelBtn"),
+        instance: bootstrap.Modal.getOrCreateInstance(modalEl, {
+            backdrop: "static",
+            keyboard: false,
+        }),
+    };
+}
+
+window.showAppConfirm = function showAppConfirm(options = {}) {
+    const elements = getAppConfirmElements();
+    if (!elements) {
+        return Promise.resolve(
+            window.confirm(options.message || "Are you sure you want to continue?"),
+        );
+    }
+
+    const {
+        modalEl,
+        titleEl,
+        messageEl,
+        okBtn,
+        cancelBtn,
+        instance,
+    } = elements;
+
+    const title = options.title || "Confirm Action";
+    const message = options.message || "Are you sure you want to continue?";
+    const confirmText = options.confirmText || "Yes, Continue";
+    const cancelText = options.cancelText || "Cancel";
+    const confirmClass = options.confirmClass || "btn btn-danger";
+
+    if (titleEl) titleEl.textContent = title;
+    if (messageEl) messageEl.textContent = message;
+    if (okBtn) {
+        okBtn.textContent = confirmText;
+        okBtn.className = confirmClass;
+    }
+    if (cancelBtn) cancelBtn.textContent = cancelText;
+
+    return new Promise((resolve) => {
+        let settled = false;
+        const settle = (value) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            resolve(value);
+        };
+
+        const onOk = () => {
+            instance.hide();
+            settle(true);
+        };
+        const onCancel = () => {
+            settle(false);
+        };
+        const onHidden = () => {
+            settle(false);
+        };
+        const cleanup = () => {
+            okBtn?.removeEventListener("click", onOk);
+            cancelBtn?.removeEventListener("click", onCancel);
+            modalEl.removeEventListener("hidden.bs.modal", onHidden);
+        };
+
+        okBtn?.addEventListener("click", onOk);
+        cancelBtn?.addEventListener("click", onCancel);
+        modalEl.addEventListener("hidden.bs.modal", onHidden);
+        instance.show();
+    });
+};
+
+document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.dataset.confirmBypass === "1") return;
+    if (!form.matches(".js-confirm-form") && !form.dataset.confirmMessage) return;
+
+    event.preventDefault();
+    const ok = await window.showAppConfirm({
+        title: form.dataset.confirmTitle || "Confirm Action",
+        message: form.dataset.confirmMessage || "Are you sure you want to continue?",
+        confirmText: form.dataset.confirmOk || "Yes, Continue",
+        cancelText: form.dataset.confirmCancel || "Cancel",
+        confirmClass: form.dataset.confirmClass || "btn btn-danger",
+    });
+
+    if (!ok) return;
+    form.dataset.confirmBypass = "1";
+    form.submit();
+    window.setTimeout(() => {
+        delete form.dataset.confirmBypass;
+    }, 0);
+});
+
+document.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const link = target.closest("a.js-confirm-link, a[data-confirm-message]");
+    if (!link) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const href = link.getAttribute("href");
+    if (!href || href === "#") return;
+
+    event.preventDefault();
+    const ok = await window.showAppConfirm({
+        title: link.dataset.confirmTitle || "Confirm Action",
+        message: link.dataset.confirmMessage || "Are you sure you want to continue?",
+        confirmText: link.dataset.confirmOk || "Yes, Continue",
+        cancelText: link.dataset.confirmCancel || "Cancel",
+        confirmClass: link.dataset.confirmClass || "btn btn-danger",
+    });
+
+    if (!ok) return;
+    if (link.target === "_blank") {
+        window.open(href, "_blank");
+        return;
+    }
+    window.location.assign(href);
+});
+
+document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const warningBtn = target.closest(".js-warning-toast");
+    if (!warningBtn) return;
+
+    event.preventDefault();
+    const message = warningBtn.getAttribute("data-warning-message") || "Action cannot be completed.";
+    if (window.AppToast && typeof window.AppToast.show === "function") {
+        window.AppToast.show(message, "warning", 4500);
+    } else {
+        window.alert(message);
+    }
+});
+
 document.addEventListener("DOMContentLoaded", () => {
     // Global header context filter
     const globalYear = document.getElementById("globalAcademicYearSelect");

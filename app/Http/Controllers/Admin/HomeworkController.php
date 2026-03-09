@@ -18,6 +18,22 @@ use Illuminate\Support\Facades\DB;
 
 class HomeworkController extends Controller
 {
+    private function resolveSelectedParentStudent($children, ?int $requestedStudentId = null): ?Student
+    {
+        $selectedId = $requestedStudentId ?: (int) session('selected_parent_child_id', 0);
+        $student = $selectedId > 0 ? $children->firstWhere('id', $selectedId) : null;
+
+        if (!$student) {
+            $student = $children->first();
+        }
+
+        if ($student) {
+            session(['selected_parent_child_id' => (int) $student->id]);
+        }
+
+        return $student;
+    }
+
     private function hasRole($user, string $role): bool
     {
         return $user && method_exists($user, 'hasRole') && $user->hasRole($role);
@@ -25,12 +41,30 @@ class HomeworkController extends Controller
 
     private function isTeacher($user): bool
     {
-        return $this->hasRole($user, 'teacher');
+        if (!$user) {
+            return false;
+        }
+
+        return $this->hasRole($user, 'teacher') || $this->hasRole($user, 'Teacher') || strtolower((string) session('role')) === 'teacher';
     }
 
     private function isAdminLike($user): bool
     {
-        return $this->hasRole($user, 'admin') || $this->hasRole($user, 'superadmin');
+        if (!$user) {
+            return false;
+        }
+
+        $sessionRole = strtolower((string) session('role'));
+
+        return $this->hasRole($user, 'admin')
+            || $this->hasRole($user, 'Admin')
+            || $this->hasRole($user, 'superadmin')
+            || $this->hasRole($user, 'SuperAdmin')
+            || $this->hasRole($user, 'super admin')
+            || $this->hasRole($user, 'Super Admin')
+            || $this->hasRole($user, 'super_admin')
+            || $this->hasRole($user, 'Super_Admin')
+            || in_array($sessionRole, ['admin', 'superadmin', 'super admin', 'super_admin'], true);
     }
 
     private function hasPermission($user, string $permission): bool
@@ -168,7 +202,7 @@ class HomeworkController extends Controller
             'subject_id' => 'required|exists:subjects,id',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'due_date' => 'required|date',
+            'due_date' => 'required|date|after_or_equal:today',
             'action_type' => 'required|in:draft,publish',
         ]);
 
@@ -220,28 +254,97 @@ class HomeworkController extends Controller
     {
         $user = Auth::user();
         $yearId = $this->selectedAcademicYearId();
-        [$teacherClassIds, $teacherSectionIds] = $this->teacherScopeClassSectionIds($user, $yearId);
         $isAdminLikeUser = $this->canManageHomeworkFromAdmin($user);
-        $query = Homework::with(['class', 'section', 'subject', 'teacher', 'submissions'])
-            ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId))
-            ->latest();
+        $isAdminRoute = $request->routeIs('homework.list');
+        $isTeacherRoute = $request->routeIs('teacher.homework.list');
+        $classId = trim((string) $request->input('class_id', ''));
+        $sectionId = trim((string) $request->input('section_id', ''));
+        $search = trim((string) $request->input('q', ''));
 
-        if ($this->isTeacher($user)) {
+        // Strict route-based scoping:
+        // - Admin route: active academic year dataset
+        // - Teacher route: active academic year + mapped class/section dataset
+        if ($isTeacherRoute && !$isAdminRoute && !$isAdminLikeUser) {
+            [$teacherClassIds, $teacherSectionIds] = $this->teacherScopeClassSectionIds($user, $yearId);
+
+            $baseQuery = Homework::query()
+                ->where('academic_year_id', $yearId);
+            $query = Homework::with(['class', 'section', 'subject', 'teacher', 'submissions'])
+                ->where('academic_year_id', $yearId)
+                ->latest();
+
             if ($teacherClassIds->isEmpty() || $teacherSectionIds->isEmpty()) {
+                $baseQuery->whereRaw('1=0');
                 $query->whereRaw('1=0');
             } else {
+                $baseQuery->whereIn('class_id', $teacherClassIds)->whereIn('section_id', $teacherSectionIds);
                 $query->whereIn('class_id', $teacherClassIds)->whereIn('section_id', $teacherSectionIds);
             }
+
+            $availableClassIds = (clone $baseQuery)->distinct()->pluck('class_id')->filter()->values();
+            $availableSectionIds = (clone $baseQuery)->distinct()->pluck('section_id')->filter()->values();
+
+            $classes = Classes::query()
+                ->where('academic_year_id', $yearId)
+                ->when(
+                    $availableClassIds->isNotEmpty(),
+                    fn($q) => $q->whereIn('id', $availableClassIds),
+                    fn($q) => $q->whereRaw('1=0')
+                )
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
+            $sections = Section::query()
+                ->whereHas('class', fn($cq) => $cq->where('academic_year_id', $yearId))
+                ->when(
+                    $availableSectionIds->isNotEmpty(),
+                    fn($q) => $q->whereIn('id', $availableSectionIds),
+                    fn($q) => $q->whereRaw('1=0')
+                )
+                ->orderBy('name')
+                ->get(['id', 'class_id', 'name']);
+        } else {
+            $baseQuery = Homework::query()
+                ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId));
+            $query = Homework::with(['class', 'section', 'subject', 'teacher', 'submissions'])
+                ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId))
+                ->latest();
+
+            $availableClassIds = (clone $baseQuery)->distinct()->pluck('class_id')->filter()->values();
+            $availableSectionIds = (clone $baseQuery)->distinct()->pluck('section_id')->filter()->values();
+
+            $classes = Classes::query()
+                ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId))
+                ->when(
+                    $availableClassIds->isNotEmpty(),
+                    fn($q) => $q->whereIn('id', $availableClassIds),
+                    fn($q) => $q->whereRaw('1=0')
+                )
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
+            $sections = Section::query()
+                ->when($yearId, function ($q) use ($yearId) {
+                    $q->whereHas('class', fn($cq) => $cq->where('academic_year_id', $yearId));
+                })
+                ->when(
+                    $availableSectionIds->isNotEmpty(),
+                    fn($q) => $q->whereIn('id', $availableSectionIds),
+                    fn($q) => $q->whereRaw('1=0')
+                )
+                ->orderBy('name')
+                ->get(['id', 'class_id', 'name']);
         }
 
-        if ($request->filled('class_id')) {
-            $query->where('class_id', (int) $request->class_id);
+        if ($search !== '') {
+            $query->where('title', 'like', '%' . $search . '%');
         }
-        if ($request->filled('q')) {
-            $query->where('title', 'like', '%' . trim($request->q) . '%');
+        if ($classId !== '') {
+            $query->where('class_id', (int) $classId);
         }
-        if ($request->filled('section_id')) {
-            $query->where('section_id', (int) $request->section_id);
+        // Section filter only when class is selected (as per UI flow).
+        if ($classId !== '' && $sectionId !== '') {
+            $query->where('section_id', (int) $sectionId);
         }
 
         $homeworks = $query->get();
@@ -286,22 +389,6 @@ class HomeworkController extends Controller
 
             return $hw;
         });
-        $classes = Classes::query()
-            ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId))
-            ->when(
-                $this->isTeacher($user),
-                fn($q) => $teacherClassIds->isNotEmpty() ? $q->whereIn('id', $teacherClassIds) : $q->whereRaw('1=0')
-            )
-            ->orderBy('name')
-            ->get(['id', 'name']);
-        $sections = Section::query()
-            ->when($yearId, fn($q) => $q->whereHas('class', fn($cq) => $cq->where('academic_year_id', $yearId)))
-            ->when(
-                $this->isTeacher($user),
-                fn($q) => $teacherSectionIds->isNotEmpty() ? $q->whereIn('id', $teacherSectionIds) : $q->whereRaw('1=0')
-            )
-            ->orderBy('name')
-            ->get(['id', 'class_id', 'name']);
 
         return view('homework.list', compact('homeworks', 'classes', 'sections'));
     }
@@ -479,16 +566,32 @@ class HomeworkController extends Controller
     public function studentList()
     {
         $user = Auth::user();
-        if (!$user || !$this->hasRole($user, 'student')) {
+        $isStudentUser = $user && (
+            $user instanceof Student ||
+            $this->hasRole($user, 'student') ||
+            $this->hasRole($user, 'Student') ||
+            strtolower((string) session('role')) === 'student' ||
+            request()->routeIs('student.*')
+        );
+        if (!$isStudentUser) {
             abort(403, 'Unauthorized access');
         }
 
-        $student = Student::findOrFail($user->id);
+        $studentId = (int) (session('auth_id') ?: $user->id);
+        $student = $user instanceof Student ? $user : Student::findOrFail($studentId);
         $yearId = $this->selectedAcademicYearId();
         $homeworks = Homework::with(['subject'])
             ->with(['teacher'])
             ->where('class_id', $student->class_id)
-            ->where('section_id', $student->section_id)
+            ->where(function ($q) use ($student) {
+                if ($student->section_id) {
+                    $q->where('section_id', $student->section_id)
+                        ->orWhereNull('section_id');
+                } else {
+                    $q->whereNull('section_id')
+                        ->orWhereNotNull('section_id');
+                }
+            })
             ->where('status', 1)
             ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId))
             ->latest()
@@ -537,9 +640,12 @@ class HomeworkController extends Controller
 
         $parent = ParentModel::with('students')->findOrFail($user->id);
         $yearId = $this->selectedAcademicYearId();
+        $selectedStudent = $this->resolveSelectedParentStudent($parent->students, (int) request('student_id', 0));
+        $selectedStudentId = (int) ($selectedStudent->id ?? 0);
         $rows = collect();
 
-        foreach ($parent->students as $student) {
+        $children = $selectedStudent ? collect([$selectedStudent]) : collect();
+        foreach ($children as $student) {
             $homeworks = Homework::query()
                 ->with(['teacher', 'subject', 'class', 'section'])
                 ->where('class_id', $student->class_id)
@@ -571,6 +677,6 @@ class HomeworkController extends Controller
             ['student_name', 'asc'],
         ])->values();
 
-        return view('homework.parent', compact('rows'));
+        return view('homework.parent', compact('rows', 'selectedStudentId'));
     }
 }

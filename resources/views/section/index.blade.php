@@ -23,6 +23,11 @@
                 {{ session('error') }}
             </div>
         @endif
+        @if (session('warning'))
+            <div class="alert alert-warning border-0 shadow-sm mb-3">
+                {{ session('warning') }}
+            </div>
+        @endif
 
         <div class="card">
             <div class="card-header">
@@ -30,7 +35,7 @@
             </div>
             <div class="card-body p-0">
                 <select id="sectionClassFilter" class="form-select form-select-sm d-none">
-                    <option value="">All Classes</option>
+                    <option value="all">All Classes</option>
                     @foreach ($classes as $class)
                         <option value="{{ $class->id }}">{{ $class->name }}</option>
                     @endforeach
@@ -67,7 +72,19 @@
                 ajax: {
                     url: "{{ route('section.index') }}",
                     data: function(d) {
-                        d.class_id = classFilter.val();
+                        const selected = (classFilter.val() || '').toString().trim().toLowerCase();
+                        if (!selected || selected === 'all') {
+                            // Keep explicit marker so middleware does not inject session selected_class_id.
+                            d.class_id = 'all';
+                            return;
+                        }
+
+                        const classId = parseInt(selected, 10);
+                        if (!Number.isNaN(classId) && classId > 0) {
+                            d.class_id = classId;
+                        } else {
+                            d.class_id = 'all';
+                        }
                     }
                 },
                 columns: [{
@@ -124,7 +141,7 @@
             $('#sections-table_filter').prepend(classFilter);
             $('#sections-table_filter').prepend('<span class="text-muted small mb-0 ms-1">Filter Class</span>');
             classFilter.on('change', function() {
-                table.ajax.reload();
+                table.ajax.reload(null, true);
             });
         });
     </script>

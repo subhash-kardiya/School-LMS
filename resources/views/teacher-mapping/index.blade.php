@@ -62,25 +62,39 @@
 @endpush
 
 @push('scripts')
+    @php
+        $classSections = $classes->mapWithKeys(function ($class) {
+            return [
+                $class->id => $class->sections->map(function ($section) use ($class) {
+                    return [
+                        'id' => $section->id,
+                        'name' => $section->name,
+                        'class_name' => $class->name,
+                    ];
+                })->values(),
+            ];
+        })->toArray();
+    @endphp
     <script type="text/javascript">
         $(function() {
-            const classSections = @json(
-                $classes->mapWithKeys(function ($class) {
-                    return [
-                        $class->id => $class->sections->map(function ($section) {
-                                return ['id' => $section->id, 'name' => $section->name];
-                            })->values(),
-                    ];
-                }));
+            const classSections = @json($classSections);
 
             function renderFilterSections(classId) {
                 const $filterSection = $('#filter-section-id');
                 const selected = $filterSection.val();
-                $filterSection.empty().append('<option value="">All Sections</option>');
+                $filterSection.empty();
 
-                if (!classId || !classSections[classId]) return;
+                if (!classId) {
+                    $filterSection.prop('disabled', true);
+                    $filterSection.append('<option value="">Select Class First</option>');
+                    return;
+                }
 
-                classSections[classId].forEach(function(item) {
+                $filterSection.prop('disabled', false);
+                $filterSection.append('<option value="">All Sections</option>');
+
+                const sections = classSections[classId] || [];
+                sections.forEach(function(item) {
                     $filterSection.append(`<option value="${item.id}">${item.name}</option>`);
                 });
 
@@ -89,15 +103,22 @@
                 }
             }
 
+            renderFilterSections($('#filter-class-id').val());
+
             const table = $('#teacher-mapping-table').DataTable({
                 processing: true,
                 serverSide: true,
+                pageLength: 20,
+                lengthMenu: [20, 50, 100],
                 dom: '<"d-flex justify-content-between align-items-center p-2 border-bottom"l f>rt<"d-flex justify-content-between align-items-center p-2"i p>',
                 ajax: {
                     url: "{{ route('teacher.mapping') }}",
                     data: function(d) {
-                        d.class_id = $('#filter-class-id').val();
-                        d.section_id = $('#filter-section-id').val();
+                        const classId = String($('#filter-class-id').val() || '').trim();
+                        const sectionId = String($('#filter-section-id').val() || '').trim();
+                        // Explicit marker to prevent middleware from injecting session-selected class/section.
+                        d.class_id = classId || 'all';
+                        d.section_id = sectionId || 'all';
                     }
                 },
                 columns: [{

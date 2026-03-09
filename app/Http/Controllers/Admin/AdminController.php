@@ -28,7 +28,7 @@ class AdminController extends Controller
 
         $yearId = session('selected_academic_year_id');
         $today = Carbon::today();
-        $cacheKey = 'admin_dashboard:v5:' . ($yearId ?: 'all') . ':' . $today->toDateString();
+        $cacheKey = 'admin_dashboard:v6:' . ($yearId ?: 'all') . ':' . $today->toDateString();
         $cached = Cache::get($cacheKey);
         if (is_array($cached)) {
             return view('dashboard.admin', $cached);
@@ -67,6 +67,7 @@ class AdminController extends Controller
         $activeStudentsPct = $studentCount > 0 ? round(($activeStudents / $studentCount) * 100, 2) : 0;
         $activeStaff = Teacher::query()->where('status', 1)->count();
 
+
         // Unused in current dashboard view, keep empty to avoid extra heavy count queries.
         $moduleSummary = collect();
         $moduleChartLabels = collect();
@@ -82,15 +83,20 @@ class AdminController extends Controller
         $topGradeClass = 'Class 1';
         $lowGradeClass = 'Class 1';
 
-        if (Schema::hasTable('exam_marks') && Schema::hasTable('exam_subjects') && Schema::hasTable('classes')) {
+        if (
+            Schema::hasTable('exam_marks')
+            && Schema::hasTable('exams')
+            && Schema::hasTable('students')
+            && Schema::hasTable('classes')
+        ) {
             $classGradeRows = ExamMark::query()
                 ->join('students', 'students.id', '=', 'exam_marks.student_id')
                 ->join('classes', 'classes.id', '=', 'students.class_id')
-                ->join('exam_subjects', 'exam_subjects.id', '=', 'exam_marks.exam_subject_id')
-                ->when($yearId, fn($q) => $q->where('students.academic_year_id', $yearId))
+                ->join('exams', 'exams.id', '=', 'exam_marks.exam_id')
+                ->when($yearId, fn($q) => $q->where('exams.academic_year_id', $yearId))
                 ->select(
                     'classes.name as class_name',
-                    DB::raw('AVG(CASE WHEN exam_subjects.total_marks > 0 THEN (exam_marks.obtained_marks / exam_subjects.total_marks) * 100 ELSE 0 END) as avg_pct')
+                    DB::raw('AVG(CASE WHEN exams.total_mark > 0 AND exam_marks.marks_obtained IS NOT NULL THEN (exam_marks.marks_obtained / exams.total_mark) * 100 ELSE 0 END) as avg_pct')
                 )
                 ->groupBy('classes.id', 'classes.name')
                 ->get();
@@ -123,7 +129,7 @@ class AdminController extends Controller
             ->values();
         $overallGradePct = round($gradeClassData->avg(), 1);
         $percentToGrade = function (float $pct): string {
-            return $pct >= 90 ? 'A+' : ($pct >= 80 ? 'A' : ($pct >= 70 ? 'B+' : ($pct >= 60 ? 'B' : ($pct >= 50 ? 'C+' : 'C'))));
+            return $pct >= 90 ? 'A' : ($pct >= 80 ? 'B' : ($pct >= 70 ? 'C' : ($pct >= 60 ? 'D' : 'F')));
         };
         $gradeClassLetterData = $gradeClassData->map(fn($pct) => $percentToGrade((float) $pct))->values();
         $overallGradeLabel = $percentToGrade((float) $overallGradePct);
@@ -347,22 +353,17 @@ class AdminController extends Controller
         $enrollmentData = collect(array_values($groupTotals))->values();
 
         $topPerformers = collect();
-        if (Schema::hasTable('exam_marks') && Schema::hasTable('exam_subjects')) {
+        if (Schema::hasTable('exam_marks') && Schema::hasTable('exams')) {
             $topPerformers = ExamMark::query()
                 ->join('students', 'students.id', '=', 'exam_marks.student_id')
                 ->leftJoin('classes', 'classes.id', '=', 'students.class_id')
-                ->join('exam_subjects', 'exam_subjects.id', '=', 'exam_marks.exam_subject_id')
-                ->when(Schema::hasTable('exams'), function ($q) use ($yearId) {
-                    $q->join('exams', 'exams.id', '=', 'exam_marks.exam_id')
-                        ->when($yearId, fn($qq) => $qq->where('exams.academic_year_id', $yearId));
-                }, function ($q) use ($yearId) {
-                    $q->when($yearId, fn($qq) => $qq->where('students.academic_year_id', $yearId));
-                })
+                ->join('exams', 'exams.id', '=', 'exam_marks.exam_id')
+                ->when($yearId, fn($q) => $q->where('exams.academic_year_id', $yearId))
                 ->select(
                     'students.student_name',
                     'students.profile_image',
                     'classes.name as class_name',
-                    DB::raw('AVG(CASE WHEN exam_subjects.total_marks > 0 THEN (exam_marks.obtained_marks / exam_subjects.total_marks) * 100 ELSE 0 END) as avg_pct')
+                    DB::raw('AVG(CASE WHEN exams.total_mark > 0 AND exam_marks.marks_obtained IS NOT NULL THEN (exam_marks.marks_obtained / exams.total_mark) * 100 ELSE 0 END) as avg_pct')
                 )
                 ->groupBy('students.id', 'students.student_name', 'students.profile_image', 'classes.name')
                 ->orderByDesc('avg_pct')
@@ -392,7 +393,8 @@ class AdminController extends Controller
             })
             ->filter(fn($v) => $v > 0)
             ->avg();
-        $academicAverage = $avgForGrade >= 85 ? 'A' : ($avgForGrade >= 70 ? 'B+' : ($avgForGrade >= 55 ? 'B' : 'C+'));
+        $academicAverage = $percentToGrade((float) ($avgForGrade ?? 0));
+
 
         $upcomingExams = $upcomingItems
             ->filter(fn($item) => ($item['meta'] ?? '') === 'Exam')

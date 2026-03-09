@@ -12,7 +12,7 @@ class RoomFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => 'Room-' . fake()->unique()->numberBetween(1, 999),
+            'name' => (string) fake()->unique()->numberBetween(101, 999),
             'capacity' => 20,
             'status' => 1,
         ];

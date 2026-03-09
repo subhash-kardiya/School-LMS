@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherMapping;
@@ -18,6 +19,7 @@ class ContextFilterController extends Controller
             'academic_year_id' => 'nullable|integer',
             'class_id' => 'nullable|integer',
             'section_id' => 'nullable|integer',
+            'selected_parent_child_id' => 'nullable|integer',
         ]);
 
         $activeAcademicYearId = (int) (AcademicYear::where('is_active', 1)->value('id') ?? 0);
@@ -45,6 +47,24 @@ class ContextFilterController extends Controller
             'selected_class_id' => $classId,
             'selected_section_id' => $sectionId,
         ]);
+
+        if (strtolower((string) session('role')) === 'parent') {
+            $selectedChildId = $request->filled('selected_parent_child_id')
+                ? (int) $request->input('selected_parent_child_id')
+                : null;
+
+            if ($selectedChildId) {
+                $parentId = (int) (session('auth_id') ?: auth()->id());
+                $validChild = Student::query()
+                    ->where('id', $selectedChildId)
+                    ->where('parent_id', $parentId)
+                    ->exists();
+
+                if ($validChild) {
+                    session(['selected_parent_child_id' => $selectedChildId]);
+                }
+            }
+        }
 
         return back();
     }

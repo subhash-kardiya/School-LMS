@@ -641,3 +641,211 @@
 .attendance-monthly-wrap #attm-class,.attendance-monthly-wrap #attm-section,.attendance-monthly-wrap #attm-month{height:30px !important;font-size:12px !important;padding:4px 8px !important;border-radius:6px !important;border:1px solid #cfd8e3 !important;} 
 .attendance-monthly-wrap #attm-search,.attendance-monthly-wrap #attm-export-pdf{height:30px !important;font-size:12px !important;padding:4px 10px !important;border-radius:6px !important;} 
 .attendance-monthly-wrap .form-label{font-size:11px !important;margin-bottom:3px !important;}
+
+/* --- modern compact summary report --- */
+.attm-report-panel {
+  border: 1px solid #d5e3ff;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(30, 64, 175, 0.08);
+}
+
+.attm-report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(130deg, #0f4fb8 0%, #1f6fe5 56%, #4f9bf8 100%);
+  color: #ffffff;
+}
+
+.attm-report-head-left {
+  min-width: 0;
+}
+
+.attm-report-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.attm-report-head h5 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.attm-report-subtitle {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.attm-report-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.attm-report-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.17);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.attm-report-insights {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(140px, 1fr));
+  gap: 10px;
+  padding: 12px 12px 0;
+}
+
+.attm-insight-card {
+  border: 1px solid #dce7fb;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f9fbff 0%, #f3f8ff 100%);
+  padding: 10px;
+}
+
+.attm-insight-label {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.attm-insight-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.attm-modern-table {
+  margin-top: 10px;
+}
+
+.attm-modern-table thead th {
+  border-top: none;
+  background: #eef4ff;
+  color: #1e3a8a;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 9px 10px;
+}
+
+.attm-modern-table tbody td {
+  padding: 9px 10px;
+  border-color: #e2e8f0;
+  font-size: 0.78rem;
+}
+
+.attm-modern-table tbody tr:nth-child(even) td {
+  background: #fbfdff;
+}
+
+.attm-modern-table tbody tr:hover td {
+  background: #f1f6ff;
+}
+
+.attm-row-student {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attm-row-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  box-shadow: 0 6px 12px rgba(37, 99, 235, 0.25);
+}
+
+.attm-roll-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #334155;
+  background: #f1f5f9;
+  border: 1px solid #dbe4ef;
+}
+
+.attm-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attm-progress-line {
+  width: 84px;
+  height: 7px;
+  border-radius: 999px;
+  background: #dbeafe;
+  overflow: hidden;
+}
+
+.attm-progress-line > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #22c55e 0%, #16a34a 100%);
+}
+
+.attm-progress-value {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+@media (max-width: 900px) {
+  .attm-report-insights {
+    grid-template-columns: repeat(2, minmax(130px, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .attm-report-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .attm-report-head-right {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .attm-report-subtitle {
+    white-space: normal;
+  }
+
+  .attm-report-insights {
+    grid-template-columns: 1fr;
+  }
+
+  .attm-progress-line {
+    width: 58px;
+  }
+}

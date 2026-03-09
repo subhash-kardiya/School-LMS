@@ -16,11 +16,16 @@ return new class extends Migration
 
             $table->foreignId('class_id')
                 ->constrained('classes')
-                ->onDelete('cascade'); 
+                ->onDelete('cascade');
 
             $table->foreignId('section_id')
                 ->nullable()
                 ->constrained('sections')
+                ->onDelete('set null');
+
+            $table->foreignId('academic_year_id')
+                ->nullable()
+                ->constrained('academic_years')
                 ->onDelete('set null');
 
 

@@ -37,7 +37,7 @@
                                 <label for="name" class="form-label fw-semibold">Subject Name</label>
                                 <input type="text" name="name" id="name"
                                     class="form-control shadow-sm @error('name') is-invalid @enderror"
-                                    placeholder="e.g. Mathematics" value="<?php echo e(old('name', $subject->name)); ?>">
+                                    placeholder="e.g. Mathematics" value="<?php echo e(old('name', $subject->name)); ?>" maxlength="100">
                                 @error('name')
                                     <small class="text-danger">{{ $message }}</small>
                                 @enderror
@@ -47,7 +47,8 @@
                                 <label for="subject_code" class="form-label fw-semibold">Course Code</label>
                                 <input type="text" name="subject_code" id="subject_code"
                                     class="form-control shadow-sm @error('subject_code') is-invalid @enderror"
-                                    placeholder="e.g. MATH101" value="<?php echo e(old('subject_code', $subject->subject_code)); ?>">
+                                    placeholder="e.g. MATH-101" value="<?php echo e(old('subject_code', $subject->subject_code)); ?>" maxlength="20"
+                                    pattern="[A-Za-z0-9\-]+">
                                 @error('subject_code')
                                     <small class="text-danger">{{ $message }}</small>
                                 @enderror
@@ -72,10 +73,7 @@
                                     <small class="text-danger">{{ $message }}</small>
                                 @enderror
                             </div>
-                        </div>
 
-                        <!-- Status -->
-                        <div class="row g-4 mb-4">
                             <div class="col-md-6">
                                 <label for="status" class="form-label fw-semibold">Subject Status</label>
                                 <select name="status" id="status"
@@ -87,6 +85,11 @@
                                     <small class="text-danger">{{ $message }}</small>
                                 @enderror
                             </div>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="row g-4 mb-4">
+
                         </div>
 
                         <!-- Action Buttons -->
@@ -103,7 +106,19 @@
 </div>
 
 <?php $__env->startPush('css'); ?>
-    <link rel="stylesheet" href="<?php echo e(asset('css/resize/subject-compact.css')); ?>">
+<link rel="stylesheet" href="<?php echo e(asset('css/resize/subject-compact.css')); ?>">
+<?php $__env->stopPush(); ?>
+
+<?php $__env->startPush('scripts'); ?>
+<script>
+    (function() {
+        const codeInput = document.getElementById('subject_code');
+        if (!codeInput) return;
+        codeInput.addEventListener('input', function() {
+            this.value = (this.value || '').toUpperCase();
+        });
+    })();
+</script>
 <?php $__env->stopPush(); ?>
 
 <?php $__env->stopSection(); ?>

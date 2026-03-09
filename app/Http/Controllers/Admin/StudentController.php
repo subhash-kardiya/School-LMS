@@ -35,13 +35,14 @@ class StudentController extends Controller
 
     private function assertSectionCapacity(int $sectionId, int $capacity, ?int $ignoreStudentId = null): void
     {
+        $capacity = max(0, (int) $capacity);
         $studentsInSection = Student::where('section_id', $sectionId)
             ->when($ignoreStudentId, fn($q) => $q->where('id', '!=', $ignoreStudentId))
             ->count();
 
         if ($studentsInSection >= $capacity) {
             throw ValidationException::withMessages([
-                'section_id' => "This section is full. Capacity is {$capacity} students.",
+                'section_id' => "This section is full ({$studentsInSection}/{$capacity}). Please choose another section.",
             ]);
         }
     }
@@ -72,17 +73,23 @@ class StudentController extends Controller
 
     public function index()
     {
+        $selectedAcademicYearId = session('selected_academic_year_id')
+            ?? AcademicYear::where('is_active', 1)->value('id')
+            ?? AcademicYear::orderBy('start_date', 'desc')->value('id');
+
         $classes = Classes::with(['sections' => function ($q) {
             $q->where('status', 1)->orderBy('name');
         }])
             ->where('status', 1)
-            ->when(session('selected_academic_year_id'), function ($q) {
-                $q->where('academic_year_id', session('selected_academic_year_id'));
+            ->when($selectedAcademicYearId, function ($q) use ($selectedAcademicYearId) {
+                $q->where('academic_year_id', $selectedAcademicYearId);
             })
             ->orderBy('name')
             ->get();
 
-        return view('students.index', compact('classes'));
+        $academicYears = AcademicYear::orderBy('start_date', 'desc')->get();
+
+        return view('students.index', compact('classes', 'academicYears', 'selectedAcademicYearId'));
     }
 
     public function create()
@@ -97,9 +104,14 @@ class StudentController extends Controller
 
     public function getStudents(Request $request)
     {
+        $academicYearFilter = $request->query('academic_year_id');
+        if ($academicYearFilter === null || $academicYearFilter === '') {
+            $academicYearFilter = session('selected_academic_year_id');
+        }
+
         $students = Student::with(['class', 'section'])
-            ->when(session('selected_academic_year_id'), function($q) {
-                $q->where('academic_year_id', session('selected_academic_year_id'));
+            ->when($academicYearFilter, function ($q) use ($academicYearFilter) {
+                $q->where('academic_year_id', $academicYearFilter);
             })
             ->latest();
 
@@ -144,32 +156,33 @@ class StudentController extends Controller
             })
             ->addColumn('name', fn($row) => $row->student_name)
             ->addColumn('roll_no', fn($row) => $row->roll_no ?? '-')
-            ->addColumn('username', fn($row) => $row->username)
-            ->addColumn('email', fn($row) => $row->email)
+            ->addColumn('class_name', fn($row) => $row->class->name ?? 'N/A')
+            ->addColumn('section_name', fn($row) => $row->section->name ?? 'N/A')
+            ->addColumn('email', fn($row) => $row->email_display ?? $row->email)
             ->addColumn('status', fn($row) => $row->status)
             ->addColumn('action', function ($row) {
                 $actions = '<div class="d-flex justify-content-end gap-1">';
 
                 if ($this->canPermission('student_view')) {
                     $actions .= '
-                <a href="' . route('students.show', $row->id) . '" class="btn btn-sm btn-light">
+                <a href="' . route('students.show', $row->id) . '" class="btn-action btn-view-soft" title="View">
                     <i class="fas fa-eye"></i>
                 </a>';
                 }
 
                 if ($this->canPermission('student_edit')) {
                     $actions .= '
-                <a href="' . route('students.edit', $row->id) . '" class="btn btn-sm btn-light">
+                <a href="' . route('students.edit', $row->id) . '" class="btn-action btn-edit-soft" title="Edit">
                     <i class="fas fa-pen"></i>
                 </a>';
                 }
 
                 if ($this->canPermission('student_delete')) {
                     $actions .= '
-                <form method="POST" action="' . route('students.destroy', $row->id) . '" onsubmit="return confirm(\'Delete?\')">
+                <form method="POST" action="' . route('students.destroy', $row->id) . '" class="js-confirm-form" data-confirm-title="Delete Student" data-confirm-message="Delete this student?">
                     ' . csrf_field() . method_field('DELETE') . '
-                    <button class="btn btn-sm btn-light">
-                        <i class="fas fa-trash text-danger"></i>
+                    <button class="btn-action btn-delete-soft" title="Delete">
+                        <i class="fas fa-trash"></i>
                     </button>
                 </form>';
                 }
@@ -215,6 +228,9 @@ class StudentController extends Controller
 
             'status' => 'required|boolean',
         ]);
+
+        $validated['username_display'] = $validated['username'];
+        $validated['email_display'] = $validated['email'];
 
         DB::transaction(function () use ($validated, $request) {
             $section = $this->assertSectionAssignable((int) $validated['class_id'], (int) $validated['section_id']);
@@ -425,6 +441,8 @@ class StudentController extends Controller
 
         $data['role_id'] = $studentRole->id;
         $data['parent_id'] = $parent->id;
+        $data['username_display'] = $request->username;
+        $data['email_display'] = $request->email;
         unset(
             $data['parent_name'],
             $data['parent_username'],
@@ -459,7 +477,28 @@ class StudentController extends Controller
 
     public function getSections($class_id)
     {
-        $sections = Section::where('class_id', $class_id)->where('status', 1)->get();
+        $sections = Section::query()
+            ->where('class_id', $class_id)
+            ->where('status', 1)
+            ->withCount('students')
+            ->orderBy('name')
+            ->get()
+            ->map(function ($section) {
+                $capacity = (int) ($section->capacity ?? 0);
+                $occupied = (int) ($section->students_count ?? 0);
+                $remaining = max(0, $capacity - $occupied);
+
+                return [
+                    'id' => (int) $section->id,
+                    'name' => $section->name,
+                    'capacity' => $capacity,
+                    'occupied' => $occupied,
+                    'remaining' => $remaining,
+                    'is_full' => $remaining <= 0,
+                ];
+            })
+            ->values();
+
         return response()->json($sections);
     }
 

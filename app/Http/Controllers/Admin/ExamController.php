@@ -16,6 +16,7 @@ use Illuminate\Validation\Rule;
 
 
 
+use App\Models\Room;
 use Yajra\DataTables\Facades\DataTables;
 
 class ExamController extends Controller
@@ -26,18 +27,9 @@ class ExamController extends Controller
             return true;
         }
 
-        $sessionRole = strtolower(trim((string) session('role')));
-        if ($sessionRole === 'teacher') {
-            return true;
-        }
-
-        $user = auth()->user();
-        if ($user instanceof \App\Models\Teacher) {
-            return true;
-        }
-
-        if ($user && method_exists($user, 'hasRole')) {
-            return $user->hasRole('teacher') || $user->hasRole('Teacher');
+        // Admin URL should always use admin scope filters.
+        if (str_starts_with((string) request()->path(), 'admin/')) {
+            return false;
         }
 
         return false;
@@ -77,11 +69,44 @@ class ExamController extends Controller
             }
         }
 
-        if ($request->filled('class_id')) {
-            $query->where('class_id', (int) $request->class_id);
+        $classFilter = $this->resolveFilterId($request->input('class_id'));
+        $sectionFilter = $this->resolveFilterId($request->input('section_id'));
+        $classFilterIds = collect();
+
+        if ($classFilter !== null) {
+            $selectedClass = Classes::find($classFilter);
+            if ($selectedClass && trim((string) $selectedClass->name) !== '') {
+                $normalizedClassName = strtolower(trim((string) $selectedClass->name));
+                $classFilterIds = Classes::query()
+                    ->whereRaw('LOWER(TRIM(name)) = ?', [$normalizedClassName])
+                    ->pluck('id');
+            }
+
+            if ($classFilterIds->isEmpty()) {
+                $classFilterIds = collect([(int) $classFilter]);
+            }
+
+            $query->whereIn('class_id', $classFilterIds->all());
         }
-        if ($request->filled('section_id')) {
-            $query->where('section_id', (int) $request->section_id);
+        if ($sectionFilter !== null) {
+            $selectedSection = Section::find($sectionFilter);
+            if ($selectedSection && trim((string) $selectedSection->name) !== '') {
+                $normalizedSectionName = strtolower(trim((string) $selectedSection->name));
+                $equivalentSections = Section::query()
+                    ->when($classFilterIds->isNotEmpty(), function ($q) use ($classFilterIds) {
+                        $q->whereIn('class_id', $classFilterIds->all());
+                    })
+                    ->whereRaw('LOWER(TRIM(name)) = ?', [$normalizedSectionName])
+                    ->pluck('id');
+
+                if ($equivalentSections->isNotEmpty()) {
+                    $query->whereIn('section_id', $equivalentSections->all());
+                } else {
+                    $query->where('section_id', $sectionFilter);
+                }
+            } else {
+                $query->where('section_id', $sectionFilter);
+            }
         }
 
         if ($request->ajax()) {
@@ -139,7 +164,7 @@ class ExamController extends Controller
 
     if ($this->isTeacherUser()) {
         $teacherId = (int) (session('auth_id') ?: auth()->id());
-        $mappingsQuery = TeacherMapping::with(['section.class', 'subject'])->where('teacher_id', $teacherId);
+        $mappingsQuery = TeacherMapping::with(['section.class', 'subject', 'room'])->where('teacher_id', $teacherId);
         if ($activeAcademicYearId) {
             $mappingsQuery->whereHas('section.class', function ($q) use ($activeAcademicYearId) {
                 $q->where('academic_year_id', $activeAcademicYearId);
@@ -199,11 +224,13 @@ class ExamController extends Controller
             return [
                 'section_id' => $mapping->section_id,
                 'class_id' => $mapping->section->class_id ?? null,
+                'subject_id' => $mapping->subject_id,
                 'subject_name' => $mapping->subject->name ?? null,
+                'room_name' => $mapping->room->name ?? null,
             ];
         })->values();
 
-        $examsQuery = Exam::with(['academicYear', 'class', 'section'])->latest();
+        $examsQuery = Exam::with(['academicYear', 'class', 'section']);
 
         if ($mappings->isEmpty()) {
             $exams = collect();
@@ -228,34 +255,22 @@ class ExamController extends Controller
             $exams = $examsQuery->get();
         }
     } else {
-        $classes = Classes::where('status', 1)
-            ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                $q->where('academic_year_id', $activeAcademicYearId);
-            })
-            ->get();
-        $sections = Section::with('class')
-            ->where('status', 1)
-            ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                $q->whereHas('class', function ($sub) use ($activeAcademicYearId) {
-                    $sub->where('academic_year_id', $activeAcademicYearId);
-                });
-            })
-            ->get();
-        $exams = Exam::with(['academicYear', 'class', 'section'])
-            ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                $q->where('academic_year_id', $activeAcademicYearId);
-            })
-            ->latest()
-            ->get();
+        // For Super Admin, load all classes and sections, not just from the active year.
+        // This ensures the "All Classes" and "All Sections" filters work as expected.
+        $classes = Classes::where('status', 1)->get();
+        $sections = Section::with('class')->where('status', 1)->get();
+        $exams = Exam::with(['academicYear', 'class', 'section'])->latest()->get();
         $subjects = Subject::with('class')->where('status', 1)->get();
 
-        $sectionSubjects = TeacherMapping::with(['section:id,class_id', 'subject:id,name,class_id'])
+        $sectionSubjects = TeacherMapping::with(['section:id,class_id', 'subject:id,name,class_id', 'room:id,name'])
             ->get()
             ->map(function ($mapping) {
                 return [
                     'section_id' => $mapping->section_id,
                     'class_id' => $mapping->section->class_id ?? null,
+                    'subject_id' => $mapping->subject_id,
                     'subject_name' => $mapping->subject->name ?? null,
+                    'room_name' => $mapping->room->name ?? null,
                 ];
             })
             ->filter(function ($item) {
@@ -264,13 +279,11 @@ class ExamController extends Controller
             ->values();
     }
 
-    $forceTeacherScope = strtolower(trim((string) session('role'))) === 'teacher'
-        || request()->routeIs('teacher.*')
-        || str_starts_with((string) request()->path(), 'teacher/');
+    $forceTeacherScope = $this->isTeacherUser();
 
     if ($forceTeacherScope) {
         $teacherId = (int) (session('auth_id') ?: auth()->id());
-        $strictMappings = TeacherMapping::with(['section.class', 'subject'])
+        $strictMappings = TeacherMapping::with(['section.class', 'subject', 'room'])
             ->where('teacher_id', $teacherId)
             ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
                 $q->whereHas('section.class', function ($sub) use ($activeAcademicYearId) {
@@ -307,12 +320,56 @@ class ExamController extends Controller
             return [
                 'section_id' => $mapping->section_id,
                 'class_id' => $mapping->section->class_id ?? null,
+                'subject_id' => $mapping->subject_id,
                 'subject_name' => $mapping->subject->name ?? null,
+                'room_name' => $mapping->room->name ?? null,
             ];
         })->values();
     }
 
-    return view('exams.createexam', compact('academicYears', 'classes', 'sections', 'exams', 'subjects', 'sectionSubjects', 'activeAcademicYearId'));
+    $rooms = Room::where('status', 1)->orderBy('name')->get();
+
+    return view('exams.createexam', compact('academicYears', 'classes', 'sections', 'exams', 'subjects', 'sectionSubjects', 'activeAcademicYearId', 'rooms'));
+}
+
+public function getAvailableRooms(Request $request)
+{
+    $request->validate([
+        'start_date' => 'required|date',
+        'end_date' => 'required|date|after_or_equal:start_date',
+        'start_time' => 'required',
+        'end_time' => 'required|after:start_time',
+        'ignore_exam_id' => 'nullable|integer'
+    ]);
+
+    $data = $request->only(['start_date', 'end_date', 'start_time', 'end_time']);
+    $ignoreId = $request->input('ignore_exam_id');
+
+    // Logic to find BOOKED rooms
+    $bookedRoomNos = Exam::query()
+        ->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))
+        ->where(function ($q) use ($data) {
+            $q->whereDate('start_date', '<=', $data['end_date'])
+                ->whereDate('end_date', '>=', $data['start_date']);
+        })
+        ->where(function ($q) use ($data) {
+            $q->whereNull('start_time')
+                ->orWhereNull('end_time')
+                ->orWhere(function ($timeQuery) use ($data) {
+                    $timeQuery->whereTime('start_time', '<', $data['end_time'])
+                        ->whereTime('end_time', '>', $data['start_time']);
+                });
+        })
+        ->pluck('room_no')
+        ->unique()
+        ->toArray();
+
+    $availableRooms = Room::where('status', 1)
+        ->whereNotIn('name', $bookedRoomNos)
+        ->orderBy('name')
+        ->get();
+
+    return response()->json($availableRooms);
 }
 
 
@@ -332,7 +389,7 @@ class ExamController extends Controller
                 'class_id'         => 'required|exists:classes,id',
                 'section_id'       => 'nullable|exists:sections,id',
                 'subject_name'     => 'required|string',
-                'start_date'       => 'required|date',
+                'start_date'       => 'required|date|after_or_equal:today',
                 'end_date'         => 'required|date|after_or_equal:start_date',
                 'start_time'       => 'required|date_format:H:i',
                 'end_time'         => 'required|date_format:H:i|after:start_time',
@@ -340,6 +397,8 @@ class ExamController extends Controller
                 'total_mark'       => 'required|integer|min:0',
                 'passing_mark'     => 'required|integer|min:0',
                 'status'           => 'required|boolean',
+            ], [
+                'start_date.after_or_equal' => 'Exam start date cannot be in the past.',
             ]);
 
             $class = Classes::findOrFail((int) $data['class_id']);
@@ -417,7 +476,7 @@ class ExamController extends Controller
                 return $this->buildConflictResponse($request, $blockedDateMessage);
             }
 
-            $conflictMessage = $this->findExamConflictMessage($data, null, false);
+            $conflictMessage = $this->findExamConflictMessage($data, null, true);
             if ($conflictMessage) {
                 return $this->buildConflictResponse($request, $conflictMessage);
             }
@@ -507,7 +566,7 @@ class ExamController extends Controller
             'class_id'         => 'required|exists:classes,id',
             'section_id'       => 'nullable|exists:sections,id',
             'subject_name'     => 'required|string',
-            'start_date'       => 'required|date',
+            'start_date'       => 'required|date|after_or_equal:today',
             'end_date'         => 'required|date|after_or_equal:start_date',
             'start_time'       => 'required|date_format:H:i',
             'end_time'         => 'required|date_format:H:i|after:start_time',
@@ -515,6 +574,8 @@ class ExamController extends Controller
             'total_mark'       => 'required|integer|min:0',
             'passing_mark'     => 'required|integer|min:0',
             'status'           => 'required|boolean',
+        ], [
+            'start_date.after_or_equal' => 'Exam start date cannot be in the past.',
         ]);
 
         $subjectInput = strtolower(trim((string) ($data['subject_name'] ?? '')));
@@ -551,6 +612,12 @@ class ExamController extends Controller
         $selectedClass = $request->query('class_id');
         $selectedSection = $request->query('section_id');
         $selectedExam = $request->query('exam_id');
+        $selectedExamName = trim((string) $request->query('exam_name', ''));
+        if ($selectedExamName === '' && !empty($selectedExam)) {
+            $selectedExamName = trim((string) (Exam::query()->whereKey((int) $selectedExam)->value('name') ?? ''));
+        }
+        $selectedChildId = (int) $request->input('child_id', $request->query('child_id', 0));
+        $parentChildren = collect();
 
         $examsQuery = Exam::with(['academicYear', 'class', 'section'])->latest();
         $classesQuery = Classes::where('status', 1);
@@ -644,6 +711,60 @@ class ExamController extends Controller
                     $sectionsQuery->where('class_id', $student->class_id);
                 }
             }
+        } elseif ($role === 'parent') {
+            $parentChildren = Student::query()
+                ->with(['class:id,name', 'section:id,name'])
+                ->where('parent_id', $authId)
+                ->orderBy('student_name')
+                ->get([
+                    'id',
+                    'student_name',
+                    'class_id',
+                    'section_id',
+                    'academic_year_id',
+                ]);
+
+            if ($parentChildren->isEmpty()) {
+                $examsQuery->whereRaw('1 = 0');
+                $classesQuery->whereRaw('1 = 0');
+                $sectionsQuery->whereRaw('1 = 0');
+            } else {
+                $selectedChild = $parentChildren->firstWhere('id', $selectedChildId);
+                if (!$selectedChild) {
+                    $selectedAcademicYear = null;
+                    $selectedClass = null;
+                    $selectedSection = null;
+                    $selectedChildId = 0;
+                    $examsQuery->whereRaw('1 = 0');
+                    $classesQuery->whereRaw('1 = 0');
+                    $sectionsQuery->whereRaw('1 = 0');
+                } else {
+                    $selectedAcademicYear = $selectedChild->academic_year_id;
+                    $selectedClass = $selectedChild->class_id;
+                    $selectedSection = $selectedChild->section_id;
+
+                    $examsQuery->where('class_id', $selectedClass);
+                    if (!empty($selectedSection)) {
+                        $examsQuery->where(function ($q) use ($selectedSection) {
+                            $q->where('section_id', $selectedSection)
+                                ->orWhereNull('section_id');
+                        });
+                    } else {
+                        $examsQuery->whereNull('section_id');
+                    }
+
+                    if (!empty($selectedAcademicYear)) {
+                        $examsQuery->where('academic_year_id', $selectedAcademicYear);
+                    }
+
+                    $classesQuery->where('id', $selectedClass);
+                    if (!empty($selectedSection)) {
+                        $sectionsQuery->where('id', $selectedSection);
+                    } else {
+                        $sectionsQuery->where('class_id', $selectedClass);
+                    }
+                }
+            }
         }
 
         if (!empty($selectedAcademicYear)) {
@@ -657,27 +778,54 @@ class ExamController extends Controller
         if (!empty($selectedSection)) {
             $examsQuery->where('section_id', $selectedSection);
         }
-        
+
         $showScheduleData = true;
-        if (!in_array($role, ['student', 'parent'], true)) {
-            $showScheduleData = !empty($selectedClass) && !empty($selectedSection) && !empty($selectedExam);
+        if (in_array($role, ['student', 'parent'], true)) {
+            $showScheduleData = !empty($selectedExamName);
+            if ($role === 'parent') {
+                $showScheduleData = $selectedChildId > 0 && !empty($selectedExamName);
+            }
+        } else {
+            $showScheduleData = !empty($selectedClass) && !empty($selectedSection) && !empty($selectedExamName);
         }
 
         $examOptions = collect();
-        if (!in_array($role, ['student', 'parent'], true) && !empty($selectedClass) && !empty($selectedSection)) {
+        if (in_array($role, ['student', 'parent'], true)) {
             $examOptions = (clone $examsQuery)
-                ->select('id', 'name')
+                ->select('name')
                 ->orderBy('name')
                 ->get()
-                ->unique('id')
+                ->pluck('name')
+                ->filter(fn($name) => trim((string) $name) !== '')
+                ->map(fn($name) => $this->normalizeExamName((string) $name))
+                ->unique()
+                ->values();
+            if ($role === 'parent' && $selectedChildId <= 0) {
+                $examOptions = collect();
+            }
+        } elseif (!empty($selectedClass) && !empty($selectedSection)) {
+            $examOptions = (clone $examsQuery)
+                ->select('name')
+                ->orderBy('name')
+                ->get()
+                ->pluck('name')
+                ->filter(fn($name) => trim((string) $name) !== '')
+                ->map(fn($name) => $this->normalizeExamName((string) $name))
+                ->unique()
                 ->values();
         }
 
-        if (!empty($selectedExam)) {
-            $examsQuery->where('id', $selectedExam);
+        if ($selectedExamName !== '') {
+            $this->applyExamNameFilter($examsQuery, $selectedExamName);
         }
 
-        $exams = $showScheduleData ? $examsQuery->get() : collect();
+        $exams = $showScheduleData
+            ? $examsQuery
+                ->orderBy('start_date', 'asc')
+                ->orderBy('start_time', 'asc')
+                ->orderBy('name', 'asc')
+                ->get()
+            : collect();
         $academicYears = AcademicYear::all();
 
         if (!empty($selectedAcademicYear)) {
@@ -708,6 +856,9 @@ class ExamController extends Controller
             'selectedClass',
             'selectedSection',
             'selectedExam',
+            'selectedExamName',
+            'selectedChildId',
+            'parentChildren',
             'showScheduleData'
         ));
     }
@@ -746,7 +897,7 @@ class ExamController extends Controller
         $data = $request->validate([
             'exams' => 'required|array',
             'exams.*.name' => ['required', 'string', Rule::in(['Mid Term', 'Preliminary Exam', 'Final Exam'])],
-            'exams.*.start_date' => 'required|date',
+            'exams.*.start_date' => 'required|date|after_or_equal:today',
             'exams.*.end_date' => 'required|date|after_or_equal:exams.*.start_date',
             'exams.*.start_time' => 'required|date_format:H:i',
             'exams.*.end_time' => 'required|date_format:H:i|after:exams.*.start_time',
@@ -758,6 +909,8 @@ class ExamController extends Controller
             'exams.*.academic_year_id' => 'required|exists:academic_years,id',
             'exams.*.class_id' => 'required|exists:classes,id',
             'exams.*.status' => 'required',
+        ], [
+            'exams.*.start_date.after_or_equal' => 'One or more exam start dates are in the past.',
         ]);
 
         try {
@@ -778,7 +931,7 @@ class ExamController extends Controller
                     ], 422);
                 }
 
-                $conflictMessage = $this->findExamConflictMessage($examData, null, false);
+                $conflictMessage = $this->findExamConflictMessage($examData, null, true);
                 if ($conflictMessage) {
                     \Illuminate\Support\Facades\DB::rollBack();
                     return response()->json([
@@ -840,6 +993,7 @@ class ExamController extends Controller
     private function findExamConflictMessage(array $data, ?int $ignoreExamId = null, bool $checkClassSectionSlot = true): ?string
     {
         $sectionId = !empty($data['section_id']) ? (int) $data['section_id'] : null;
+        $examName = trim((string) ($data['name'] ?? ''));
         $subjectName = strtolower(trim((string) ($data['subject_name'] ?? '')));
         $roomNo = trim((string) ($data['room_no'] ?? ''));
         $newStartDate = (string) $data['start_date'];
@@ -874,6 +1028,24 @@ class ExamController extends Controller
                     $q->where('id', '!=', $ignoreExamId);
                 });
         };
+
+        // Prevent re-creating the same exam template for the same context.
+        $templateExistsQuery = $baseQuery()
+            ->where('academic_year_id', $data['academic_year_id'])
+            ->where('class_id', $data['class_id'])
+            ->where(function ($q) use ($sectionId) {
+                if ($sectionId) {
+                    $q->where('section_id', $sectionId);
+                } else {
+                    $q->whereNull('section_id');
+                }
+            })
+            ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($examName)])
+            ->whereRaw('LOWER(TRIM(subject_name)) = ?', [$subjectName]);
+
+        if ($templateExistsQuery->exists()) {
+            return 'This exam is already created for the selected class, section and subject.';
+        }
 
         // Exact duplicate in same academic context.
         $duplicateQuery = $baseQuery()
@@ -925,9 +1097,8 @@ class ExamController extends Controller
                     }
                 });
             $applyDateOverlap($classSectionQuery);
-            $applyTimeOverlap($classSectionQuery);
             if ($classSectionQuery->exists()) {
-                return 'Another exam is already scheduled for this class/section in the selected date/time.';
+                return 'One date one paper allowed. Another paper is already scheduled for this class/section on selected date.';
             }
         }
 
@@ -1039,6 +1210,27 @@ class ExamController extends Controller
         return '';
     }
 
+    private function normalizeExamName(string $name): string
+    {
+        $trimmed = trim($name);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        return (string) preg_replace('/\s*-\s*[^-]+$/', '', $trimmed) ?: $trimmed;
+    }
+
+    private function applyExamNameFilter($query, string $examName): void
+    {
+        $normalized = $this->normalizeExamName($examName);
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $normalized);
+
+        $query->where(function ($q) use ($normalized, $escaped) {
+            $q->where('name', $normalized)
+                ->orWhere('name', 'like', $escaped . ' - %');
+        });
+    }
+
     private function isTeacherContext(): bool
     {
         if (request()->routeIs('teacher.*')) {
@@ -1059,5 +1251,27 @@ class ExamController extends Controller
         }
 
         return false;
+    }
+
+    private function resolveFilterId(?string $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+        $trimmed = trim((string) $value);
+        if ($trimmed === '') {
+            return null;
+        }
+        $lower = strtolower($trimmed);
+        if (str_starts_with($lower, 'all')) {
+            return null;
+        }
+        if (ctype_digit($trimmed)) {
+            return (int) $trimmed;
+        }
+        if (is_numeric($trimmed)) {
+            return (int) $trimmed;
+        }
+        return null;
     }
 }

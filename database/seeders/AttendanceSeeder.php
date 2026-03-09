@@ -12,11 +12,11 @@ class AttendanceSeeder extends Seeder
 {
     public function run(): void
     {
-        $studentIds = Student::query()
+        $students = Student::query()
             ->where('status', 1)
-            ->pluck('id');
+            ->get(['id', 'academic_year_id', 'class_id', 'section_id']);
 
-        if ($studentIds->isEmpty()) {
+        if ($students->isEmpty()) {
             $this->command?->warn('AttendanceSeeder skipped: no active students found.');
             return;
         }
@@ -27,7 +27,7 @@ class AttendanceSeeder extends Seeder
         $endDate = Carbon::today();
         $rows = [];
 
-        foreach ($studentIds as $studentId) {
+        foreach ($students as $student) {
             $cursor = $startDate->copy();
 
             while ($cursor->lte($endDate)) {
@@ -42,7 +42,10 @@ class AttendanceSeeder extends Seeder
                 $status = random_int(1, 100) <= $presentChance ? 'present' : 'absent';
 
                 $rows[] = Attendance::factory()->make([
-                    'student_id' => $studentId,
+                    'student_id' => $student->id,
+                    'academic_year_id' => $student->academic_year_id,
+                    'class_id' => $student->class_id,
+                    'section_id' => $student->section_id,
                     'date' => $cursor->toDateString(),
                     'status' => $status,
                 ])->toArray();

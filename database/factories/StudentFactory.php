@@ -12,20 +12,27 @@ class StudentFactory extends Factory
 
     public function definition(): array
     {
+        $fakerIn = fake('en_IN');
+        $firstNames = ['Aarav', 'Vivaan', 'Aditya', 'Krishna', 'Arjun', 'Rohan', 'Saanvi', 'Ananya', 'Kavya', 'Neha', 'Ishita', 'Diya'];
+        $lastNames = ['Patel', 'Sharma', 'Verma', 'Singh', 'Joshi', 'Mehta', 'Yadav', 'Gupta', 'Nair', 'Iyer'];
+        $cities = ['Ahmedabad', 'Rajkot', 'Surat', 'Vadodara', 'Jaipur', 'Indore', 'Pune', 'Nagpur', 'Lucknow', 'Bhopal'];
+        $states = ['Gujarat', 'Rajasthan', 'Maharashtra', 'Madhya Pradesh', 'Uttar Pradesh'];
+        $fullName = $fakerIn->randomElement($firstNames) . ' ' . $fakerIn->randomElement($lastNames);
+
         return [
             'role_id' => null,
-            'student_name' => fake()->name(),
-            'roll_no' => (string) fake()->numberBetween(1, 60),
-            'username' => 'student' . fake()->unique()->numberBetween(1000, 9999),
-            'email' => fake()->unique()->safeEmail(),
+            'student_name' => $fullName,
+            'roll_no' => (string) $fakerIn->numberBetween(1, 60),
+            'username' => 'student' . $fakerIn->unique()->numberBetween(1000, 9999),
+            'email' => $fakerIn->unique()->safeEmail(),
             'password' => Hash::make('student123'),
-            'mobile_no' => '9' . fake()->numerify('#########'),
-            'gender' => fake()->randomElement(['male', 'female']),
-            'date_of_birth' => fake()->date('Y-m-d', '2017-12-31'),
-            'address' => fake()->address(),
-            'city' => fake()->city(),
-            'state' => fake()->state(),
-            'pincode' => fake()->postcode(),
+            'mobile_no' => '9' . $fakerIn->numerify('#########'),
+            'gender' => $fakerIn->randomElement(['male', 'female']),
+            'date_of_birth' => $fakerIn->date('Y-m-d', '2017-12-31'),
+            'address' => 'Near Main Market',
+            'city' => $fakerIn->randomElement($cities),
+            'state' => $fakerIn->randomElement($states),
+            'pincode' => $fakerIn->numerify('######'),
             'profile_image' => null,
             'class_id' => null,
             'section_id' => null,
@@ -35,4 +42,3 @@ class StudentFactory extends Factory
         ];
     }
 }
-

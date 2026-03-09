@@ -5,10 +5,155 @@
 @push('css')
     <link rel="stylesheet" href="{{ asset('css/timetable.css') }}">
     <link rel="stylesheet" href="{{ asset('css/exam-flow-modern.css') }}">
+    <style>
+        .exam-flow-modern.marks-pro {
+            --mk-border: #dfe7f2;
+            --mk-text: #123056;
+            --mk-muted: #5f738d;
+            --mk-accent: #0d8adb;
+            --mk-accent-dark: #0a6eb0;
+            --mk-bg: #f5f8fc;
+        }
+
+        .marks-pro .mk-card {
+            border: 1px solid var(--mk-border);
+            border-radius: 14px;
+            box-shadow: 0 10px 26px rgba(20, 43, 73, 0.08);
+            overflow: hidden;
+        }
+
+        .marks-pro .mk-card .card-header {
+            background: white;
+            color: #000000;
+            border-bottom: 0;
+        }
+
+        .marks-pro .mk-card .card-header .btn {
+            border-radius: 10px;
+        }
+
+        .marks-pro #marks-filter-form .form-label {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--mk-muted);
+            margin-bottom: .35rem;
+        }
+
+        .marks-pro #marks-filter-form .form-select {
+            border-radius: 12px;
+            border-color: #cfdced;
+            min-height: 48px;
+            font-size: 1.05rem;
+            padding-right: 2.6rem;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5);
+        }
+
+        .marks-pro #marks-filter-form .mk-filter-col {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        .marks-pro #marks-filter-form.mk-filter-row {
+            flex-wrap: nowrap;
+        }
+
+        .marks-pro #marks-filter-form .form-select:focus {
+            border-color: #90c7ef;
+            box-shadow: 0 0 0 .2rem rgba(13, 138, 219, .14);
+        }
+
+        .marks-pro .tt-grid-wrap {
+            background: #fff;
+        }
+
+        .marks-pro #marks-entry-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #eef4fb;
+            color: var(--mk-text);
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            font-size: 12px;
+            border-bottom: 1px solid var(--mk-border);
+        }
+
+        .marks-pro #marks-entry-table tbody td {
+            vertical-align: middle;
+            border-color: #edf2f8;
+        }
+
+        .marks-pro #marks-entry-table th:nth-child(2),
+        .marks-pro #marks-entry-table td:nth-child(2) {
+            min-width: 220px;
+            max-width: 280px;
+        }
+
+        .marks-pro #marks-entry-table td:nth-child(2) {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .marks-pro #marks-entry-table tbody tr:hover {
+            background: #f8fbff;
+        }
+
+        .marks-pro #marks-entry-table input[name="marks_obtained"] {
+            border-radius: 10px;
+            border-color: #cad8ea;
+            min-height: 38px;
+        }
+
+        .marks-pro #marks-entry-table input[name="marks_obtained"]:focus {
+            border-color: #8bc3ec;
+            box-shadow: 0 0 0 .18rem rgba(13, 138, 219, .14);
+        }
+
+        .marks-pro .percentage-display {
+            font-weight: 700;
+            color: #0d4f86;
+        }
+
+        .marks-pro .edit-mark-btn,
+        .marks-pro .delete-mark-btn {
+            border-radius: 10px;
+        }
+
+        .marks-pro .mk-btn-uniform {
+            min-width: 130px;
+            justify-content: center;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .marks-pro .mk-loading {
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(1px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .marks-pro .mk-loading.active {
+            display: flex;
+        }
+
+        .marks-pro .mk-loading .spinner-border {
+            width: 2rem;
+            height: 2rem;
+            color: var(--mk-accent);
+        }
+    </style>
 @endpush
 
 @section('content')
-    <div class="container-fluid py-4 tt-skin-classic exam-flow-modern">
+    <div class="container-fluid py-4 tt-skin-classic exam-flow-modern marks-pro">
         @php
             $sessionRole = strtolower((string) session('role'));
             $isTeacher = $sessionRole === 'teacher';
@@ -25,11 +170,11 @@
 
         </div>
 
-        <div class="card mb-4">
+        <div class="card mb-4 mk-card">
             <div class="card-body">
                 <h5 class="card-title mb-3">Select Examination Details</h5>
-                <form id="marks-filter-form" class="row g-3 align-items-end">
-                    <div class="col-md-2">
+                <form id="marks-filter-form" class="row g-3 align-items-end mk-filter-row">
+                    <div class="col-md-2 mk-filter-col">
                         <label class="form-label">Academic Year</label>
                         <select name="academic_year_id" class="form-select">
                             <option value="">Select Year</option>
@@ -40,7 +185,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2 mk-filter-col">
                         <label class="form-label">Class</label>
                         <select name="class_id" class="form-select" data-static-options="1">
                             <option value="">Select Class</option>
@@ -49,30 +194,30 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2 mk-filter-col">
                         <label class="form-label">Section</label>
-                        <select name="section_id" class="form-select" data-static-options="1">
-                            <option value="">Select Section</option>
+                        <select name="section_id" class="form-select" data-static-options="1" disabled>
+                            <option value="">Select Class First</option>
                             @foreach ($sections as $section)
                                 <option value="{{ $section->id }}" data-class="{{ $section->class_id }}">
                                     {{ $section->name }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2 mk-filter-col">
                         <label class="form-label">Subject</label>
-                        <select name="subject_id" class="form-select">
-                            <option value="">Select Subject</option>
+                        <select name="subject_id" class="form-select" disabled>
+                            <option value="">Select Section First</option>
                             @foreach ($subjects as $subject)
                                 <option value="{{ $subject->id }}" data-class="{{ $subject->class_id }}">
                                     {{ $subject->name }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2 mk-filter-col">
                         <label class="form-label">Exam</label>
-                        <select name="exam_id" class="form-select">
-                            <option value="">Select Exam</option>
+                        <select name="exam_id" class="form-select" disabled>
+                            <option value="">Select Subject First</option>
                             @foreach ($exams as $exam)
                                 <option value="{{ $exam->id }}" data-year="{{ $exam->academic_year_id }}"
                                     data-class="{{ $exam->class_id }}" data-section="{{ $exam->section_id }}"
@@ -87,15 +232,23 @@
             </div>
         </div>
 
-        <div class="card d-none" id="marks-entry-card">
+        <div class="card d-none mk-card position-relative" id="marks-entry-card">
+            <div class="mk-loading" id="marks-loading-overlay">
+                <div class="d-flex flex-column align-items-center gap-2">
+                    <div class="spinner-border" role="status"></div>
+                    <div class="small text-muted">Loading marks...</div>
+                </div>
+            </div>
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0" id="marks-entry-title">Student Marks</h5>
                 <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-primary-fancy d-none" id="save-marks-btn"><i
+                    <button type="button" class="btn btn-sm btn-info mk-btn-uniform d-none" id="edit-marks-btn"><i
+                            class="fa fa-edit me-1"></i> Edit Marks</button>
+                    <button type="button" class="btn btn-sm btn-primary-fancy mk-btn-uniform d-none" id="save-marks-btn"><i
                             class="fa fa-save me-1"></i> Save Marks</button>
-                    <button type="button" class="btn btn-sm btn-success d-none" id="declare-result-btn"><i
+                    <button type="button" class="btn btn-sm btn-success mk-btn-uniform d-none" id="declare-result-btn"><i
                             class="fa fa-bullhorn me-1"></i> Declare Result</button>
-                    <button type="button" class="btn btn-sm btn-warning d-none" id="unlock-result-btn"><i
+                    <button type="button" class="btn btn-sm btn-warning mk-btn-uniform d-none" id="unlock-result-btn"><i
                             class="fa fa-unlock me-1"></i> Unlock Result</button>
                 </div>
             </div>
@@ -111,7 +264,6 @@
                                 <th style="width: 150px;">Obtain Marks</th>
                                 <th style="width: 120px;">Percentage</th>
                                 <th style="width: 150px;">Grade</th>
-                                <th style="width: 140px;">Action</th>
                             </tr>
                         </thead>
                         <tbody id="students-table-body">
@@ -176,11 +328,18 @@
             // Existing Marks Logic (using variables already declared above)
             const entryCard = document.getElementById('marks-entry-card');
             const tableBody = document.getElementById('students-table-body');
+            const editBtn = document.getElementById('edit-marks-btn');
             const saveBtn = document.getElementById('save-marks-btn');
             const declareBtn = document.getElementById('declare-result-btn');
             const unlockBtn = document.getElementById('unlock-result-btn');
             const noStudentsAlert = document.getElementById('no-students-alert');
             const marksEntryTitle = document.getElementById('marks-entry-title');
+            const loadingOverlay = document.getElementById('marks-loading-overlay');
+
+            function setLoading(isLoading) {
+                if (!loadingOverlay) return;
+                loadingOverlay.classList.toggle('active', !!isLoading);
+            }
 
 
             function selectFirstVisibleOption(selectElement, preferUndeclaredExam = false) {
@@ -235,9 +394,37 @@
                 }
             }
 
+            function updateFilterActivation() {
+                const hasYear = !!(yearSelect && yearSelect.value);
+                const hasClass = !!(classSelect && classSelect.value);
+                const hasSection = !!(sectionSelect && sectionSelect.value);
+                const hasSubject = !!(subjectSelect && subjectSelect.value);
+
+                if (classSelect) {
+                    classSelect.disabled = !hasYear;
+                }
+                if (sectionSelect) {
+                    sectionSelect.disabled = !hasClass;
+                }
+                if (subjectSelect) {
+                    subjectSelect.disabled = !(hasClass && hasSection);
+                }
+                if (examSelect) {
+                    examSelect.disabled = !(hasClass && hasSection && hasSubject);
+                }
+            }
+
             function applyFilters(autoSelectDependent = false) {
                 const yearId = yearSelect.value;
                 const classId = classSelect.value;
+
+                if (!classId) {
+                    renderOptions(sectionSelect, [], 'Select Class First');
+                    renderOptions(subjectSelect, [], 'Select Section First');
+                    renderOptions(examSelect, [], 'Select Subject First');
+                    updateFilterActivation();
+                    return;
+                }
 
                 const filteredSections = sectionOptions.filter(opt => opt.value !== '' && (!classId || String(opt
                     .classId || '') === String(classId)));
@@ -249,6 +436,13 @@
                 }
 
                 const selectedSectionId = sectionSelect.value;
+                if (!selectedSectionId) {
+                    renderOptions(subjectSelect, [], 'Select Section First');
+                    renderOptions(examSelect, [], 'Select Subject First');
+                    updateFilterActivation();
+                    return;
+                }
+
                 const mappedSubjectIds = sectionSubjects
                     .filter(item =>
                         String(item.class_id) === String(classId) &&
@@ -271,6 +465,12 @@
                 }
 
                 const subjectId = subjectSelect.value;
+                if (!subjectId) {
+                    renderOptions(examSelect, [], 'Select Subject First');
+                    updateFilterActivation();
+                    return;
+                }
+
                 const selectedSubjectName = subjectSelect.selectedOptions[0] ?
                     subjectSelect.selectedOptions[0].text.trim().toLowerCase() :
                     '';
@@ -282,7 +482,7 @@
                     if (selectedSectionId && opt.sectionId && String(opt.sectionId) !== String(
                             selectedSectionId)) return false;
                     if (subjectId && opt.subjectName && selectedSubjectName && opt.subjectName !==
-                        selectedSubjectName) return false;
+                        selectedSubjectName && opt.subjectName !== 'all subjects') return false;
                     if (subjectId && !opt.subjectName) return false;
                     return true;
                 });
@@ -296,6 +496,8 @@
                 if (classId && sectionSelect.value && subjectId && !examSelect.value) {
                     selectFirstVisibleOption(examSelect, true);
                 }
+
+                updateFilterActivation();
             }
 
             function hasAllRequiredFilters() {
@@ -322,6 +524,7 @@
 
                 const formData = new FormData(this);
                 const params = new URLSearchParams(formData).toString();
+                setLoading(true);
 
                 fetch(`{{ route($marksDataRoute) }}?${params}`, {
                         headers: {
@@ -374,10 +577,12 @@
                             renderTable(data.students, data.is_result_declared);
 
                             if (data.is_result_declared) {
+                                editBtn.classList.add('d-none');
                                 saveBtn.classList.add('d-none');
                                 declareBtn.classList.add('d-none');
                                 unlockBtn.classList.remove('d-none');
                             } else {
+                                editBtn.classList.remove('d-none');
                                 saveBtn.classList.remove('d-none');
                                 declareBtn.classList.remove('d-none');
                                 unlockBtn.classList.add('d-none');
@@ -392,6 +597,9 @@
                         saveBtn.classList.add('d-none');
                         declareBtn.classList.add('d-none');
                         unlockBtn.classList.add('d-none');
+                    })
+                    .finally(() => {
+                        setLoading(false);
                     });
             }
 
@@ -453,23 +661,13 @@
                     <td class="text-center">${currentExamTotalMarks}</td>
                     <td class="text-center">${currentExamPassingMarks}</td>
                     <td>
-                        <input type="number" class="${readonlyClass}" name="marks_obtained" value="${student.marks_obtained || ''}" step="0.01" min="0" max="${currentExamTotalMarks}" ${defaultRowDisabled}>
+                        <input type="number" class="${readonlyClass}" name="marks_obtained" value="${student.marks_obtained || ''}" step="0.01" min="0" max="${currentExamTotalMarks}" disabled>
                         <input type="hidden" name="student_id" value="${student.student_id}">
                         <input type="hidden" name="mark_id" value="${student.mark_id || ''}">
                     </td>
                     <td class="text-center"><span class="percentage-display"></span></td>
                     <td>
                         <input type="text" class="${readonlyClass} form-control-sm" name="grade" value="${student.grade || ''}" readonly disabled>
-                    </td>
-                    <td>
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-sm btn-primary edit-mark-btn" title="Edit" ${isDeclared ? 'disabled' : ''}>
-                                <i class="fas fa-pen"></i>
-                            </button>
-                            <button type="button" class="btn btn-sm btn-danger delete-mark-btn" title="Delete" ${isDeclared ? 'disabled' : ''}>
-                                <i class="fas fa-trash"></i>
-                            </button>
-                        </div>
                     </td>
                 `;
                     tableBody.appendChild(tr);
@@ -484,77 +682,31 @@
                     input.addEventListener('input', () => calculatePercentageAndGrade(input));
                 });
 
-                tableBody.querySelectorAll('.edit-mark-btn').forEach(btn => {
-                    btn.addEventListener('click', function() {
-                        const row = btn.closest('tr');
-                        if (!row) return;
-                        const marksInput = row.querySelector('[name="marks_obtained"]');
-                        const isEditing = btn.getAttribute('data-editing') === '1';
+                // Add event listeners for percentage calculation
+                tableBody.querySelectorAll('input[name="marks_obtained"]').forEach(input => {
+                    // Calculate on initial render
+                    calculatePercentageAndGrade(input);
 
-                        if (!isEditing) {
-                            if (marksInput) {
-                                marksInput.removeAttribute('disabled');
-                            }
-                            btn.setAttribute('data-editing', '1');
-                            btn.classList.remove('btn-primary');
-                            btn.classList.add('btn-secondary');
-                            btn.innerHTML = '<i class="fas fa-check"></i>';
-                            btn.setAttribute('title', 'Lock Row');
-                            if (marksInput) {
-                                marksInput.focus();
-                            }
-                        } else {
-                            if (marksInput) {
-                                marksInput.setAttribute('disabled', 'disabled');
-                            }
-                            btn.setAttribute('data-editing', '0');
-                            btn.classList.remove('btn-secondary');
-                            btn.classList.add('btn-primary');
-                            btn.innerHTML = '<i class="fas fa-pen"></i>';
-                            btn.setAttribute('title', 'Edit');
-                        }
-                    });
+                    // Calculate on input change
+                    input.addEventListener('input', () => calculatePercentageAndGrade(input));
                 });
+            }
 
-                tableBody.querySelectorAll('.delete-mark-btn').forEach(btn => {
-                    btn.addEventListener('click', function() {
-                        const row = btn.closest('tr');
-                        if (!row) return;
-                        const markId = row.querySelector('[name="mark_id"]')?.value || '';
-
-                        if (!markId) {
-                            row.remove();
-                            return;
-                        }
-
-                        if (!confirm('Delete this mark entry?')) {
-                            return;
-                        }
-
-                        fetch(`{{ url('admin/exams/marks') }}/${markId}`, {
-                                method: 'DELETE',
-                                headers: {
-                                    'X-CSRF-TOKEN': document.querySelector(
-                                        'meta[name="csrf-token"]').getAttribute('content'),
-                                    'Accept': 'application/json'
-                                }
-                            })
-                            .then(async response => {
-                                const payload = await response.json().catch(() => ({}));
-                                if (!response.ok) {
-                                    throw new Error(payload?.message ||
-                                        'Failed to delete mark.');
-                                }
-                                return payload;
-                            })
-                            .then(result => {
-                                alert(result.message || 'Mark deleted successfully.');
-                                loadStudents.call(filterForm);
-                            })
-                            .catch(error => {
-                                alert(error.message || 'Failed to delete mark.');
-                            });
-                    });
+            if (editBtn) {
+                editBtn.addEventListener('click', function() {
+                    const inputs = tableBody.querySelectorAll('input[name="marks_obtained"]');
+                    const isAnyEnabled = Array.from(inputs).some(input => !input.disabled);
+                    
+                    if (isAnyEnabled) {
+                        inputs.forEach(input => input.disabled = true);
+                        editBtn.innerHTML = '<i class="fa fa-edit me-1"></i> Edit Marks';
+                        editBtn.classList.replace('btn-secondary', 'btn-info');
+                    } else {
+                        inputs.forEach(input => input.disabled = false);
+                        editBtn.innerHTML = '<i class="fa fa-lock me-1"></i> Stop Editing';
+                        editBtn.classList.replace('btn-info', 'btn-secondary');
+                        if (inputs[0]) inputs[0].focus();
+                    }
                 });
             }
 
@@ -589,15 +741,24 @@
                 // Step 1: calculate percentage from entered marks.
                 if (!isNaN(marks) && currentExamTotalMarks > 0) {
                     const percentage = Number(((marks / currentExamTotalMarks) * 100).toFixed(2));
-                    percentageSpan.textContent = `${percentage.toFixed(2)}%`;
-                    // Step 2: derive grade from calculated percentage.
-                    if (gradeInput) {
-                        gradeInput.value = resolveGrade(percentage);
+                    
+                    // User Rule: If marks < passing marks, show "-" for both percentage and grade
+                    if (marks < currentExamPassingMarks) {
+                        percentageSpan.textContent = '-';
+                        if (gradeInput) {
+                            gradeInput.value = '-';
+                        }
+                    } else {
+                        percentageSpan.textContent = `${percentage.toFixed(2)}%`;
+                        // Step 2: derive grade from calculated percentage.
+                        if (gradeInput) {
+                            gradeInput.value = resolveGrade(percentage);
+                        }
                     }
                 } else {
                     percentageSpan.textContent = '-';
                     if (gradeInput) {
-                        gradeInput.value = '';
+                        gradeInput.value = '-';
                     }
                 }
             }

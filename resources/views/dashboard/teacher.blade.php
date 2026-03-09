@@ -22,37 +22,38 @@
         $teacherLecturesToday = (int) ($todaysLecturesCount ?? 0);
         $teacherAttendanceStatus = (string) ($attendanceStatusSummary ?? '0/0 Completed');
         $teacherPendingReview = (int) ($pendingReviewCount ?? 0);
+        $teacherTopCards = collect($teacherTopCards ?? [])->values();
 
         $teacherTodaySchedule = collect($todaySchedule ?? [])->values();
         $teacherMyClasses = collect($myClassRows ?? [])->values();
         $teacherRecentSubmissions = collect($recentSubmissions ?? [])->values();
         $teacherAnnouncements = collect($latestAnnouncements ?? [])->values();
         $teacherQuickActions = collect($quickActions ?? [])->values();
+        $teacherActionRequired = collect($actionRequired ?? [])->values();
+        $teacherTopStudents = collect($topStudents ?? [])->values();
+        $teacherHomeworkClassLabels = collect($homeworkClassLabels ?? [])->values();
+        $teacherHomeworkClassSubmitted = collect($homeworkClassSubmittedData ?? [])->values();
+        $teacherHomeworkClassPending = collect($homeworkClassPendingData ?? [])->values();
+        $teacherHomeworkPendingTotal = (int) $teacherHomeworkClassPending->sum();
+        $teacherActiveHomework = (int) ($activeHomeworkCount ?? 0);
+        $teacherAnnouncementsCount = (int) $teacherAnnouncements->count();
+        $teacherMyClassCount = (int) $teacherMyClasses->count();
+        $teacherTodayScheduleCount = (int) $teacherTodaySchedule->count();
     @endphp
 
     <div class="td2-shell">
         <div class="td2-top">
-            <div class="td2-top-card c1">
-                <i class="bi bi-journals"></i>
-                <strong>{{ $teacherAssignedClasses }}</strong>
-                <span>Total Classes</span>
-            </div>
-            <div class="td2-top-card c2">
-                <i class="bi bi-mortarboard"></i>
-                <strong>{{ $teacherStudents }}</strong>
-                <span>Total Students</span>
-            </div>
-            <div class="td2-top-card c3">
-                <i class="bi bi-calendar3"></i>
-                <strong>{{ $teacherLecturesToday }}</strong>
-                <span>Today's Lectures</span>
-            </div>
-
-            <div class="td2-top-card c4">
-                <i class="bi bi-journal-check"></i>
-                <strong>{{ $teacherPendingReview }}</strong>
-                <span>Pending Review</span>
-            </div>
+            @foreach ($teacherTopCards as $card)
+                <a href="{{ route($card['route']) }}" class="td2-top-link">
+                    <div class="td2-top-card c{{ ($loop->index % 4) + 1 }}">
+                        <div class="td2-top-head">
+                            <i class="bi {{ $card['icon'] ?? 'bi-grid' }}"></i>
+                            <span class="td2-top-title">{{ $card['label'] ?? '-' }}</span>
+                        </div>
+                        <strong class="td2-top-value">{{ (int) ($card['value'] ?? 0) }}</strong>
+                    </div>
+                </a>
+            @endforeach
         </div>
 
         <div class="td2-main">
@@ -102,58 +103,16 @@
             </div>
         </div>
 
-        <div class="td2-bottom">
-            <div class="td2-card td2-actions">
-                <div class="td2-head">
-                    <h6>Quick Actions</h6>
-                </div>
-                <div class="td2-action-grid">
-                    @foreach ($teacherQuickActions as $action)
-                        <a href="{{ $action['url'] }}" class="td2-action-btn">
-                            <i class="bi {{ $action['icon'] }}"></i>
-                            <span>{{ $action['label'] }}</span>
-                        </a>
-                    @endforeach
-                    @if ($teacherQuickActions->isEmpty())
-                        <div class="td2-lecture-empty">No actions available.</div>
-                    @endif
-                </div>
-            </div>
+        <div class="td2-bottom td2-bottom-pro">
 
-            <div class="td2-card td2-classes">
-                <div class="td2-head">
-                    <h6>My Classes</h6>
-                    <a href="#">View All</a>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-sm mb-0">
-                        <thead>
-                            <tr>
-                                <th>Class</th>
-                                <th>Subject</th>
-                                <th>Students</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($teacherMyClasses as $row)
-                                <tr>
-                                    <td>{{ $row['class'] }}</td>
-                                    <td>{{ $row['subject'] }}</td>
-                                    <td>{{ $row['students'] }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="3" class="text-center text-muted py-3">No class mapping found.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
 
-            <div class="td2-card td2-submissions">
+
+            <div class="td2-card td2-submissions td2-panel td2-panel-submissions">
                 <div class="td2-head">
-                    <h6>Recent Submissions</h6>
+                    <div class="td2-head-main">
+                        <h6>Recent Submissions</h6>
+                        <small>Latest homework activity feed</small>
+                    </div>
                     <a href="#">View All</a>
                 </div>
                 <ul class="td2-sub-list">
@@ -169,6 +128,146 @@
                         <li class="empty">No recent submissions.</li>
                     @endforelse
                 </ul>
+            </div>
+
+            <div class="td2-card td2-panel td2-homework-pipeline-card">
+                <div class="td2-head">
+                    <div class="td2-head-main">
+                        <h6>Homework Pipeline by Class</h6>
+                        <small>Submitted vs pending workload</small>
+                    </div>
+                </div>
+                <div class="td2-homework-pipeline-chart">
+                    <canvas id="tdHomeworkClassChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="td2-analytics">
+            <div class="td2-card td2-panel td2-analytics-card">
+                <div class="td2-head">
+                    <div class="td2-head-main">
+                        <h6>Project Modules Snapshot</h6>
+                        <small>Same style blocks like admin dashboard</small>
+                    </div>
+                </div>
+                <div class="td2-module-grid">
+                    <article class="td2-module-card is-attendance">
+                        <div class="td2-module-head">
+                            <h6>Attendance</h6>
+                            <span class="td2-module-badge">Live</span>
+                        </div>
+                        <div class="td2-module-value">{{ $teacherAttendanceStatus }}</div>
+                        <ul class="td2-module-meta">
+                            <li><span>Assigned Classes</span><strong>{{ $teacherAssignedClasses }}</strong></li>
+                            <li><span>Today's Lectures</span><strong>{{ $teacherLecturesToday }}</strong></li>
+                            <li><span>Scheduled Today</span><strong>{{ $teacherTodayScheduleCount }}</strong></li>
+                        </ul>
+                        <a href="{{ route('teacher.attendance.mark') }}" class="td2-module-link">Open Attendance</a>
+                    </article>
+                    <article class="td2-module-card is-homework">
+                        <div class="td2-module-head">
+                            <h6>Homework</h6>
+                            <span class="td2-module-badge">Review</span>
+                        </div>
+                        <div class="td2-module-value">{{ $teacherHomeworkPendingTotal }}</div>
+                        <ul class="td2-module-meta">
+                            <li><span>Pending Reviews</span><strong>{{ $teacherPendingReview }}</strong></li>
+                            <li><span>Active Homework</span><strong>{{ $teacherActiveHomework }}</strong></li>
+                            <li><span>Recent Submissions</span><strong>{{ $teacherRecentSubmissions->count() }}</strong></li>
+                        </ul>
+                        <a href="{{ route('teacher.homework.list') }}" class="td2-module-link">Open Homework</a>
+                    </article>
+                    <article class="td2-module-card is-exams">
+                        <div class="td2-module-head">
+                            <h6>Exams</h6>
+                            <span class="td2-module-badge">Plan</span>
+                        </div>
+                        <div class="td2-module-value">{{ $teacherMyClassCount }}</div>
+                        <ul class="td2-module-meta">
+                            <li><span>Classes Handled</span><strong>{{ $teacherMyClassCount }}</strong></li>
+                            <li><span>Announcements</span><strong>{{ $teacherAnnouncementsCount }}</strong></li>
+                            <li><span>Quick Actions</span><strong>{{ $teacherQuickActions->count() }}</strong></li>
+                        </ul>
+                        <a href="{{ route('teacher.exams.schedule') }}" class="td2-module-link">Open Exams</a>
+                    </article>
+                </div>
+            </div>
+        </div>
+
+        <div class="td2-bottom td2-bottom-pro td2-bottom-pro-extended">
+            <div class="td2-card td2-panel td2-panel-actions">
+                <div class="td2-head">
+                    <div class="td2-head-main">
+                        <h6>Quick Actions</h6>
+                        <small>Daily teacher workflow shortcuts</small>
+                    </div>
+                </div>
+                <div class="td2-action-grid">
+                    @forelse ($teacherQuickActions as $action)
+                        <a href="{{ $action['url'] ?? '#' }}" class="td2-action-btn">
+                            <i class="bi {{ $action['icon'] ?? 'bi-lightning-charge' }}"></i>
+                            <span>{{ $action['label'] ?? '-' }}</span>
+                        </a>
+                    @empty
+                        <div class="td2-req-empty">No quick actions available.</div>
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="td2-card td2-panel">
+                <div class="td2-action-required">
+                    <h6>Action Required</h6>
+                    <ul class="td2-action-required-list">
+                        @forelse ($teacherActionRequired as $item)
+                            <li>
+                                <a href="{{ $item['url'] ?? '#' }}" class="td2-req-link">
+                                    <div class="td2-req-main">
+                                        <strong>{{ $item['label'] ?? '-' }}</strong>
+                                        <small>{{ $item['hint'] ?? '' }}</small>
+                                    </div>
+                                    <span
+                                        class="td2-req-pill is-{{ $item['severity'] ?? 'low' }}">{{ (int) ($item['count'] ?? 0) }}</span>
+                                </a>
+                            </li>
+                        @empty
+                            <li class="td2-req-empty">No pending actions right now.</li>
+                        @endforelse
+                    </ul>
+                </div>
+            </div>
+
+            <div class="td2-card td2-panel td2-panel-classes">
+                <div class="td2-head">
+                    <div class="td2-head-main">
+                        <h6>Class Toppers</h6>
+                        <small>Simple class-wise topper list</small>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 td2-class-table">
+                        <thead>
+                            <tr>
+                                <th>Class</th>
+                                <th>Topper</th>
+                                <th>Avg %</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($teacherTopStudents->take(3) as $row)
+                                <tr>
+                                    <td>{{ data_get($row, 'class_name', '-') }}</td>
+                                    <td>{{ data_get($row, 'student_name', '-') }}</td>
+                                    <td><span class="td2-metric-chip">{{ number_format((float) data_get($row, 'avg_pct', 0), 1) }}%</span></td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted py-3">No topper data found.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -242,7 +341,11 @@
                 const performanceLabels = @json($performanceLabels);
                 const studyData = @json($studyData);
                 const assessmentData = @json($assessmentData);
+                const homeworkClassLabels = @json($teacherHomeworkClassLabels);
+                const homeworkClassSubmitted = @json($teacherHomeworkClassSubmitted);
+                const homeworkClassPending = @json($teacherHomeworkClassPending);
                 const perf = document.getElementById('tdStudentPerformance');
+                const hwClassCanvas = document.getElementById('tdHomeworkClassChart');
                 if (perf) {
                     new Chart(perf, {
                         type: 'bar',
@@ -276,6 +379,55 @@
                                 },
                                 tooltip: {
                                     enabled: true
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    grid: {
+                                        display: false
+                                    }
+                                },
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: '#eef2f8'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                if (hwClassCanvas) {
+                    new Chart(hwClassCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: homeworkClassLabels,
+                            datasets: [{
+                                    label: 'Submitted',
+                                    data: homeworkClassSubmitted,
+                                    backgroundColor: '#3b82f6',
+                                    borderRadius: 8,
+                                    categoryPercentage: 0.7,
+                                    barPercentage: 0.78
+                                },
+                                {
+                                    label: 'Pending',
+                                    data: homeworkClassPending,
+                                    backgroundColor: '#f59e0b',
+                                    borderRadius: 8,
+                                    categoryPercentage: 0.7,
+                                    barPercentage: 0.78
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                    align: 'end'
                                 }
                             },
                             scales: {

@@ -48,8 +48,8 @@
                                 $editable = $canEdit && !$day['isWeekend'] && $day['date'] === $editableDate;
                             @endphp
 
-                            <td class="attm-cell  {{ $editable ? 'attm-cell-editable' : 'attm-cell-lock' }} 
-                                   {{ $day['isWeekend'] ? 'attm-day-weekend' : '' }} 
+                            <td class="attm-cell  {{ $editable ? 'attm-cell-editable' : 'attm-cell-lock' }}
+                                   {{ $day['isWeekend'] ? 'attm-day-weekend' : '' }}
                                    {{ $day['isToday'] ? 'attm-day-today' : '' }}"
                                 data-student-id="{{ $student->id }}" data-date="{{ $day['date'] }}"
                                 data-label="{{ $day['label'] }}" data-status="{{ $status ?? '' }}"

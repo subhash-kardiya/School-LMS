@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\Section;
 use App\Models\Student;
@@ -14,9 +15,40 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
+    private function resolveSelectedParentStudent(Collection $children, ?int $requestedStudentId = null): ?Student
+    {
+        $selectedId = $requestedStudentId ?: (int) session('selected_parent_child_id', 0);
+        $student = $selectedId > 0 ? $children->firstWhere('id', $selectedId) : null;
+
+        if (!$student) {
+            $student = $children->first();
+        }
+
+        if ($student) {
+            session(['selected_parent_child_id' => (int) $student->id]);
+        }
+
+        return $student;
+    }
+
+    private function activeAcademicYearId(): ?int
+    {
+        $activeYearId = AcademicYear::query()
+            ->where('is_active', 1)
+            ->value('id');
+
+        if ($activeYearId) {
+            return (int) $activeYearId;
+        }
+
+        $sessionYearId = (int) (session('selected_academic_year_id') ?? 0);
+        return $sessionYearId > 0 ? $sessionYearId : null;
+    }
+
     private function applyStudentOrdering(Builder $query): Builder
     {
         // Keep numeric roll numbers in natural order, then fallback to lexical roll/name.
@@ -52,11 +84,12 @@ class AttendanceController extends Controller
 
     private function getTeacherSections($teacherId): Collection
     {
+        $activeYearId = $this->activeAcademicYearId();
         return Section::whereIn('id', TeacherMapping::where('teacher_id', $teacherId)->pluck('section_id'))
             ->with('class')
             ->whereHas('class', function($q) {
-                $q->when(session('selected_academic_year_id'), function($sq) {
-                    $sq->where('academic_year_id', session('selected_academic_year_id'));
+                $q->when($this->activeAcademicYearId(), function($sq) {
+                    $sq->where('academic_year_id', $this->activeAcademicYearId());
                 });
             })
             ->get();
@@ -83,7 +116,49 @@ class AttendanceController extends Controller
         ];
     }
 
-    private function buildMonthlyData(Collection $students, int $month, int $year): array
+    private function resolveAcademicYearIdByClass(?int $classId): ?int
+    {
+        if (!$classId) {
+            return null;
+        }
+
+        $yearId = Classes::whereKey($classId)->value('academic_year_id');
+
+        return $yearId !== null ? (int) $yearId : null;
+    }
+
+    private function resolveAttendanceAcademicYearForStudent(Student $student): ?int
+    {
+        // Promotion usually updates class/section first; derive year from class to avoid stale student year.
+        $classBasedYearId = $this->resolveAcademicYearIdByClass((int) ($student->class_id ?? 0));
+
+        if ($classBasedYearId) {
+            return $classBasedYearId;
+        }
+
+        $studentYearId = (int) ($student->academic_year_id ?? 0);
+
+        return $studentYearId > 0 ? $studentYearId : null;
+    }
+
+    private function preferredAcademicYearIdForStudent(Student $student): ?int
+    {
+        $selectedYearId = (int) (session('selected_academic_year_id') ?? 0);
+        if ($selectedYearId > 0) {
+            return $selectedYearId;
+        }
+
+        return $this->resolveAttendanceAcademicYearForStudent($student);
+    }
+
+    private function buildMonthlyData(
+        Collection $students,
+        int $month,
+        int $year,
+        ?int $academicYearId = null,
+        ?int $classId = null,
+        ?int $sectionId = null
+    ): array
     {
         $context = $this->monthContext($month, $year);
         $start = $context['start'];
@@ -97,6 +172,15 @@ class AttendanceController extends Controller
         if ($students->isNotEmpty()) {
             $records = Attendance::whereBetween('date', [$start->toDateString(), $end->toDateString()])
                 ->whereIn('student_id', $students->pluck('id'))
+                ->when($academicYearId, function ($q) use ($academicYearId) {
+                    $q->where('academic_year_id', $academicYearId);
+                })
+                ->when($classId, function ($q) use ($classId) {
+                    $q->where('class_id', $classId);
+                })
+                ->when($sectionId, function ($q) use ($sectionId) {
+                    $q->where('section_id', $sectionId);
+                })
                 ->get();
 
             foreach ($records as $record) {
@@ -114,6 +198,83 @@ class AttendanceController extends Controller
             'attendanceMap' => $attendanceMap,
             'counts' => $counts,
         ];
+    }
+
+    private function buildDailyCounts(
+        Collection $students,
+        string $date,
+        ?int $academicYearId = null,
+        ?int $classId = null,
+        ?int $sectionId = null
+    ): array {
+        $counts = [
+            'present' => 0,
+            'absent' => 0,
+        ];
+
+        if ($students->isEmpty()) {
+            return $counts;
+        }
+
+        $records = Attendance::query()
+            ->whereDate('date', $date)
+            ->whereIn('student_id', $students->pluck('id'))
+            ->when($academicYearId, function ($q) use ($academicYearId) {
+                $q->where('academic_year_id', $academicYearId);
+            })
+            ->when($classId, function ($q) use ($classId) {
+                $q->where('class_id', $classId);
+            })
+            ->when($sectionId, function ($q) use ($sectionId) {
+                $q->where('section_id', $sectionId);
+            })
+            ->get(['status']);
+
+        foreach ($records as $record) {
+            if (isset($counts[$record->status])) {
+                $counts[$record->status]++;
+            }
+        }
+
+        return $counts;
+    }
+
+    private function getStudentsForAttendanceReport(
+        ?int $classId,
+        ?int $sectionId,
+        ?int $academicYearId = null
+    ): Collection {
+        if (!$classId || !$sectionId) {
+            return collect();
+        }
+
+        // Prefer student IDs from attendance records for the selected year/class/section.
+        // This keeps historical visibility intact even after promotion changes class/section on students.
+        $historicalStudentIds = Attendance::query()
+            ->where('class_id', $classId)
+            ->where('section_id', $sectionId)
+            ->when($academicYearId, function ($q) use ($academicYearId) {
+                $q->where('academic_year_id', $academicYearId);
+            })
+            ->distinct()
+            ->pluck('student_id');
+
+        if ($historicalStudentIds->isNotEmpty()) {
+            return $this->applyStudentOrdering(
+                Student::query()->whereIn('id', $historicalStudentIds)
+            )->get();
+        }
+
+        // If no historical attendance exists yet, use current active students for new marking.
+        return $this->applyStudentOrdering(
+            Student::query()
+                ->where('class_id', $classId)
+                ->where('section_id', $sectionId)
+                ->when($academicYearId, function ($q) use ($academicYearId) {
+                    $q->where('academic_year_id', $academicYearId);
+                })
+                ->where('status', 1)
+        )->get();
     }
 
     public function markForm(Request $request)
@@ -139,14 +300,15 @@ class AttendanceController extends Controller
             $sections = $this->getTeacherSections($user->id);
             $classes = $sections->pluck('class')->filter()->unique('id')->values();
         } else {
+            $activeYearId = $this->activeAcademicYearId();
             $classes = Classes::with('sections')
-                ->when(session('selected_academic_year_id'), function($q) {
-                    $q->where('academic_year_id', session('selected_academic_year_id'));
+                ->when($activeYearId, function($q) use ($activeYearId) {
+                    $q->where('academic_year_id', $activeYearId);
                 })
                 ->get();
-            $sections = Section::whereHas('class', function($q) {
-                $q->when(session('selected_academic_year_id'), function($sq) {
-                    $sq->where('academic_year_id', session('selected_academic_year_id'));
+            $sections = Section::whereHas('class', function($q) use ($activeYearId) {
+                $q->when($activeYearId, function($sq) use ($activeYearId) {
+                    $sq->where('academic_year_id', $activeYearId);
                 });
             })->get();
         }
@@ -164,19 +326,31 @@ class AttendanceController extends Controller
                 ?? $sections->where('class_id', $selectedClass)->first()?->id;
         }
 
-        $students = collect();
-
-        if ($selectedClass && $selectedSection) {
-            $students = $this->applyStudentOrdering(Student::where('class_id', $selectedClass)
-                ->where('section_id', $selectedSection)
-            )->get();
-        }
-
-        $monthlyData = $this->buildMonthlyData($students, $month, $year);
-        $daysInMonth = count($monthlyData['days']);
-        $totalSlots = $daysInMonth * max($students->count(), 1);
-        $presentCount = $monthlyData['counts']['present'];
-        $percent = $totalSlots > 0 ? round(($presentCount / $totalSlots) * 100, 1) : 0;
+        $academicYearId = $this->resolveAcademicYearIdByClass($selectedClass ? (int) $selectedClass : null);
+        $students = $this->getStudentsForAttendanceReport(
+            $selectedClass ? (int) $selectedClass : null,
+            $selectedSection ? (int) $selectedSection : null,
+            $academicYearId
+        );
+        $monthlyData = $this->buildMonthlyData(
+            $students,
+            $month,
+            $year,
+            $academicYearId,
+            $selectedClass ? (int) $selectedClass : null,
+            $selectedSection ? (int) $selectedSection : null
+        );
+        $dailyCounts = $this->buildDailyCounts(
+            $students,
+            Carbon::today()->toDateString(),
+            $academicYearId,
+            $selectedClass ? (int) $selectedClass : null,
+            $selectedSection ? (int) $selectedSection : null
+        );
+        $presentCount = (int) ($monthlyData['counts']['present'] ?? 0);
+        $absentCount = (int) ($monthlyData['counts']['absent'] ?? 0);
+        $markedCount = $presentCount + $absentCount;
+        $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
         return view('attendance.mark', compact(
             'classes',
@@ -187,6 +361,7 @@ class AttendanceController extends Controller
             'month',
             'year',
             'monthlyData',
+            'dailyCounts',
             'percent'
         ));
     }
@@ -205,17 +380,62 @@ class AttendanceController extends Controller
             'attendance.*' => 'required|in:present,absent',
         ]);
 
-        $date = $request->date;
+        $classId = (int) $request->class_id;
+        $sectionId = (int) $request->section_id;
+        $date = Carbon::parse($request->date)->toDateString();
+        $class = Classes::findOrFail($classId);
+        $academicYearId = (int) ($class->academic_year_id ?? 0);
+
+        if ($academicYearId <= 0) {
+            throw ValidationException::withMessages([
+                'class_id' => 'Selected class is not mapped with any academic year.',
+            ]);
+        }
+
+        $sectionBelongsToClass = Section::whereKey($sectionId)
+            ->where('class_id', $classId)
+            ->exists();
+        if (!$sectionBelongsToClass) {
+            throw ValidationException::withMessages([
+                'section_id' => 'Selected section does not belong to selected class.',
+            ]);
+        }
+
+        $validStudentIds = Student::where('class_id', $classId)
+            ->where('section_id', $sectionId)
+            ->pluck('id')
+            ->map(fn($id) => (int) $id)
+            ->all();
+
+        $invalidStudentIds = collect(array_keys($request->attendance))
+            ->map(fn($id) => (int) $id)
+            ->reject(fn($id) => in_array($id, $validStudentIds, true))
+            ->values();
+        if ($invalidStudentIds->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'attendance' => 'Invalid student found for selected class/section: ' . $invalidStudentIds->join(', '),
+            ]);
+        }
+
         foreach ($request->attendance as $studentId => $status) {
             Attendance::updateOrCreate(
                 [
-                    'student_id' => $studentId,
+                    'student_id' => (int) $studentId,
+                    'academic_year_id' => $academicYearId,
+                    'class_id' => $classId,
+                    'section_id' => $sectionId,
                     'date' => $date,
                 ],
                 [
                     'status' => $status,
                 ]
             );
+        }
+
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json([
+                'message' => 'Attendance saved successfully.',
+            ]);
         }
 
         return redirect()->back()->with('success', 'Attendance saved successfully.');
@@ -246,6 +466,8 @@ class AttendanceController extends Controller
                 return response()->json([
                     'summary' => view('attendance.partials.monthly-summary', [
                         'daysInMonth' => 0,
+                        'totalStudents' => 0,
+                        'holidayCount' => 0,
                         'counts' => ['present' => 0, 'absent' => 0],
                         'percent' => 0,
                     ])->render(),
@@ -254,21 +476,31 @@ class AttendanceController extends Controller
             }
         }
 
-        $students = collect();
-        if ($classId && $sectionId) {
-            $students = $this->applyStudentOrdering(Student::where('class_id', $classId)
-                ->where('section_id', $sectionId)
-            )->get();
-        }
-
-        $monthlyData = $this->buildMonthlyData($students, $month, $year);
-        $daysInMonth = count($monthlyData['days']);
-        $totalSlots = $daysInMonth * max($students->count(), 1);
-        $presentCount = $monthlyData['counts']['present'];
-        $percent = $totalSlots > 0 ? round(($presentCount / $totalSlots) * 100, 1) : 0;
+        $classIdInt = $classId ? (int) $classId : null;
+        $sectionIdInt = $sectionId ? (int) $sectionId : null;
+        $academicYearId = $this->resolveAcademicYearIdByClass($classIdInt);
+        $students = $this->getStudentsForAttendanceReport(
+            $classIdInt,
+            $sectionIdInt,
+            $academicYearId
+        );
+        $monthlyData = $this->buildMonthlyData(
+            $students,
+            $month,
+            $year,
+            $academicYearId,
+            $classIdInt,
+            $sectionIdInt
+        );
+        $presentCount = (int) ($monthlyData['counts']['present'] ?? 0);
+        $absentCount = (int) ($monthlyData['counts']['absent'] ?? 0);
+        $markedCount = $presentCount + $absentCount;
+        $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
         $summaryHtml = view('attendance.partials.monthly-summary', [
-            'daysInMonth' => $daysInMonth,
+            'daysInMonth' => count($monthlyData['days']),
+            'totalStudents' => $students->count(),
+            'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
             'counts' => $monthlyData['counts'],
             'percent' => $percent,
         ])->render();
@@ -305,9 +537,20 @@ class AttendanceController extends Controller
             return response()->json(['message' => 'Only same-day attendance is editable.'], 403);
         }
 
+        $student = Student::findOrFail((int) $request->student_id);
+        $academicYearId = (int) ($this->resolveAttendanceAcademicYearForStudent($student) ?? 0);
+        $classId = (int) ($student->class_id ?? 0);
+        $sectionId = (int) ($student->section_id ?? 0);
+        if ($academicYearId <= 0 || $classId <= 0 || $sectionId <= 0) {
+            return response()->json(['message' => 'Student academic context is missing.'], 422);
+        }
+
         $attendance = Attendance::updateOrCreate(
             [
-                'student_id' => $request->student_id,
+                'student_id' => (int) $request->student_id,
+                'academic_year_id' => $academicYearId,
+                'class_id' => $classId,
+                'section_id' => $sectionId,
                 'date' => $date,
             ],
             [
@@ -338,14 +581,15 @@ class AttendanceController extends Controller
             'section_id' => 'nullable|exists:sections,id',
         ]);
 
+        $activeYearId = $this->activeAcademicYearId();
         $classes = Classes::with('sections')
-            ->when(session('selected_academic_year_id'), function($q) {
-                $q->where('academic_year_id', session('selected_academic_year_id'));
+            ->when($activeYearId, function($q) use ($activeYearId) {
+                $q->where('academic_year_id', $activeYearId);
             })
             ->get();
-        $sections = Section::whereHas('class', function($q) {
-            $q->when(session('selected_academic_year_id'), function($sq) {
-                $sq->where('academic_year_id', session('selected_academic_year_id'));
+        $sections = Section::whereHas('class', function($q) use ($activeYearId) {
+            $q->when($activeYearId, function($sq) use ($activeYearId) {
+                $sq->where('academic_year_id', $activeYearId);
             });
         })->get();
         $month = (int) $request->get('month', Carbon::today()->month);
@@ -366,18 +610,32 @@ class AttendanceController extends Controller
                 ?? $sections->where('class_id', $selectedClass)->first()?->id;
         }
 
-        $students = collect();
-        if ($selectedClass && $selectedSection) {
-            $students = $this->applyStudentOrdering(Student::where('class_id', $selectedClass)
-                ->where('section_id', $selectedSection)
-            )->get();
-        }
+        $academicYearId = $this->resolveAcademicYearIdByClass($selectedClass ? (int) $selectedClass : null);
+        $students = $this->getStudentsForAttendanceReport(
+            $selectedClass ? (int) $selectedClass : null,
+            $selectedSection ? (int) $selectedSection : null,
+            $academicYearId
+        );
 
-        $monthlyData = $this->buildMonthlyData($students, $month, $year);
-        $daysInMonth = count($monthlyData['days']);
-        $totalSlots = $daysInMonth * max($students->count(), 1);
-        $presentCount = $monthlyData['counts']['present'];
-        $percent = $totalSlots > 0 ? round(($presentCount / $totalSlots) * 100, 1) : 0;
+        $monthlyData = $this->buildMonthlyData(
+            $students,
+            $month,
+            $year,
+            $academicYearId,
+            $selectedClass ? (int) $selectedClass : null,
+            $selectedSection ? (int) $selectedSection : null
+        );
+        $dailyCounts = $this->buildDailyCounts(
+            $students,
+            Carbon::today()->toDateString(),
+            $academicYearId,
+            $selectedClass ? (int) $selectedClass : null,
+            $selectedSection ? (int) $selectedSection : null
+        );
+        $presentCount = (int) ($monthlyData['counts']['present'] ?? 0);
+        $absentCount = (int) ($monthlyData['counts']['absent'] ?? 0);
+        $markedCount = $presentCount + $absentCount;
+        $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
         return view('attendance.index', compact(
             'classes',
@@ -388,6 +646,7 @@ class AttendanceController extends Controller
             'month',
             'year',
             'monthlyData',
+            'dailyCounts',
             'percent'
         ));
     }
@@ -414,21 +673,31 @@ class AttendanceController extends Controller
         $classId = $request->get('class_id');
         $sectionId = $request->get('section_id');
 
-        $students = collect();
-        if ($classId && $sectionId) {
-            $students = $this->applyStudentOrdering(Student::where('class_id', $classId)
-                ->where('section_id', $sectionId)
-            )->get();
-        }
-
-        $monthlyData = $this->buildMonthlyData($students, $month, $year);
-        $daysInMonth = count($monthlyData['days']);
-        $totalSlots = $daysInMonth * max($students->count(), 1);
-        $presentCount = $monthlyData['counts']['present'];
-        $percent = $totalSlots > 0 ? round(($presentCount / $totalSlots) * 100, 1) : 0;
+        $classIdInt = $classId ? (int) $classId : null;
+        $sectionIdInt = $sectionId ? (int) $sectionId : null;
+        $academicYearId = $this->resolveAcademicYearIdByClass($classIdInt);
+        $students = $this->getStudentsForAttendanceReport(
+            $classIdInt,
+            $sectionIdInt,
+            $academicYearId
+        );
+        $monthlyData = $this->buildMonthlyData(
+            $students,
+            $month,
+            $year,
+            $academicYearId,
+            $classIdInt,
+            $sectionIdInt
+        );
+        $presentCount = (int) ($monthlyData['counts']['present'] ?? 0);
+        $absentCount = (int) ($monthlyData['counts']['absent'] ?? 0);
+        $markedCount = $presentCount + $absentCount;
+        $percent = $markedCount > 0 ? round(($presentCount / $markedCount) * 100, 1) : 0;
 
         $summaryHtml = view('attendance.partials.monthly-summary', [
-            'daysInMonth' => $daysInMonth,
+            'daysInMonth' => count($monthlyData['days']),
+            'totalStudents' => $students->count(),
+            'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
             'counts' => $monthlyData['counts'],
             'percent' => $percent,
         ])->render();
@@ -479,12 +748,22 @@ class AttendanceController extends Controller
         $month = (int) request()->get('month', Carbon::today()->month);
         $year = (int) request()->get('year', Carbon::today()->year);
         $students = collect([$student]);
-        $monthlyData = $this->buildMonthlyData($students, $month, $year);
-        $daysInMonth = count($monthlyData['days']);
-        $presentCount = $monthlyData['counts']['present'];
-        $percent = $daysInMonth > 0 ? round(($presentCount / $daysInMonth) * 100, 1) : 0;
+        $academicYearId = $this->preferredAcademicYearIdForStudent($student);
+        $monthlyData = $this->buildMonthlyData(
+            $students,
+            $month,
+            $year,
+            $academicYearId
+        );
+        $dailyCounts = $this->buildDailyCounts(
+            $students,
+            Carbon::today()->toDateString(),
+            $academicYearId
+        );
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $percent = $students->count() > 0 ? round(($presentCount / $students->count()) * 100, 1) : 0;
 
-        return view('attendance.student', compact('student', 'month', 'year', 'monthlyData', 'percent'));
+        return view('attendance.student', compact('student', 'month', 'year', 'monthlyData', 'dailyCounts', 'percent'));
     }
 
     public function parentView()
@@ -498,14 +777,31 @@ class AttendanceController extends Controller
         $children = $parent->students;
         $month = (int) request()->get('month', Carbon::today()->month);
         $year = (int) request()->get('year', Carbon::today()->year);
-        $selectedStudentId = (int) request()->get('student_id', $children->first()?->id);
-        $selectedStudent = $children->firstWhere('id', $selectedStudentId);
-        $monthlyData = $selectedStudent ? $this->buildMonthlyData(collect([$selectedStudent]), $month, $year) : null;
-        $daysInMonth = $monthlyData ? count($monthlyData['days']) : 0;
-        $presentCount = $monthlyData ? $monthlyData['counts']['present'] : 0;
-        $percent = $daysInMonth > 0 ? round(($presentCount / $daysInMonth) * 100, 1) : 0;
+        $selectedStudent = $this->resolveSelectedParentStudent(
+            $children,
+            (int) request()->get('student_id', 0)
+        );
+        $selectedStudentId = (int) ($selectedStudent->id ?? 0);
+        $academicYearId = $selectedStudent ? $this->preferredAcademicYearIdForStudent($selectedStudent) : null;
+        $monthlyData = $selectedStudent
+            ? $this->buildMonthlyData(
+                collect([$selectedStudent]),
+                $month,
+                $year,
+                $academicYearId
+            )
+            : null;
+        $dailyCounts = $selectedStudent
+            ? $this->buildDailyCounts(
+                collect([$selectedStudent]),
+                Carbon::today()->toDateString(),
+                $academicYearId
+            )
+            : ['present' => 0, 'absent' => 0];
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $percent = $selectedStudent ? round(($presentCount / 1) * 100, 1) : 0;
 
-        return view('attendance.parent', compact('parent', 'children', 'selectedStudent', 'selectedStudentId', 'month', 'year', 'monthlyData', 'percent'));
+        return view('attendance.parent', compact('parent', 'children', 'selectedStudent', 'selectedStudentId', 'month', 'year', 'monthlyData', 'dailyCounts', 'percent'));
     }
 
     public function studentGrid(Request $request)
@@ -523,14 +819,26 @@ class AttendanceController extends Controller
         $student = Student::findOrFail($user->id);
         $month = (int) $request->get('month', Carbon::today()->month);
         $year = (int) $request->get('year', Carbon::today()->year);
-        $monthlyData = $this->buildMonthlyData(collect([$student]), $month, $year);
-        $daysInMonth = count($monthlyData['days']);
-        $presentCount = $monthlyData['counts']['present'];
-        $percent = $daysInMonth > 0 ? round(($presentCount / $daysInMonth) * 100, 1) : 0;
+        $academicYearId = $this->preferredAcademicYearIdForStudent($student);
+        $monthlyData = $this->buildMonthlyData(
+            collect([$student]),
+            $month,
+            $year,
+            $academicYearId
+        );
+        $dailyCounts = $this->buildDailyCounts(
+            collect([$student]),
+            Carbon::today()->toDateString(),
+            $academicYearId
+        );
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $percent = round(($presentCount / 1) * 100, 1);
 
         $summaryHtml = view('attendance.partials.monthly-summary', [
-            'daysInMonth' => $daysInMonth,
-            'counts' => $monthlyData['counts'],
+            'daysInMonth' => count($monthlyData['days']),
+            'totalStudents' => 1,
+            'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
+            'counts' => $dailyCounts,
             'percent' => $percent,
         ])->render();
 
@@ -563,12 +871,16 @@ class AttendanceController extends Controller
 
         $parent = ParentModel::with('students')->findOrFail($user->id);
         $children = $parent->students;
-        $selectedStudentId = (int) $request->get('student_id', $children->first()?->id);
-        $selectedStudent = $children->firstWhere('id', $selectedStudentId);
+        $selectedStudent = $this->resolveSelectedParentStudent(
+            $children,
+            (int) $request->get('student_id', 0)
+        );
         if (!$selectedStudent) {
             return response()->json([
                 'summary' => view('attendance.partials.monthly-summary', [
                     'daysInMonth' => 0,
+                    'totalStudents' => 0,
+                    'holidayCount' => 0,
                     'counts' => ['present' => 0, 'absent' => 0],
                     'percent' => 0,
                 ])->render(),
@@ -578,14 +890,26 @@ class AttendanceController extends Controller
 
         $month = (int) $request->get('month', Carbon::today()->month);
         $year = (int) $request->get('year', Carbon::today()->year);
-        $monthlyData = $this->buildMonthlyData(collect([$selectedStudent]), $month, $year);
-        $daysInMonth = count($monthlyData['days']);
-        $presentCount = $monthlyData['counts']['present'];
-        $percent = $daysInMonth > 0 ? round(($presentCount / $daysInMonth) * 100, 1) : 0;
+        $academicYearId = $this->preferredAcademicYearIdForStudent($selectedStudent);
+        $monthlyData = $this->buildMonthlyData(
+            collect([$selectedStudent]),
+            $month,
+            $year,
+            $academicYearId
+        );
+        $dailyCounts = $this->buildDailyCounts(
+            collect([$selectedStudent]),
+            Carbon::today()->toDateString(),
+            $academicYearId
+        );
+        $presentCount = (int) ($dailyCounts['present'] ?? 0);
+        $percent = round(($presentCount / 1) * 100, 1);
 
         $summaryHtml = view('attendance.partials.monthly-summary', [
-            'daysInMonth' => $daysInMonth,
-            'counts' => $monthlyData['counts'],
+            'daysInMonth' => count($monthlyData['days']),
+            'totalStudents' => 1,
+            'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
+            'counts' => $dailyCounts,
             'percent' => $percent,
         ])->render();
 

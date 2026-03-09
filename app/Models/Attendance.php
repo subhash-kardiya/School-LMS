@@ -11,6 +11,9 @@ class Attendance extends Model
 
     protected $fillable = [
         'student_id',
+        'academic_year_id',
+        'class_id',
+        'section_id',
         'date',
         'status',
     ];
@@ -18,5 +21,20 @@ class Attendance extends Model
     public function student()
     {
         return $this->belongsTo(Student::class, 'student_id');
+    }
+
+    public function academicYear()
+    {
+        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
+    }
+
+    public function class()
+    {
+        return $this->belongsTo(Classes::class, 'class_id');
+    }
+
+    public function section()
+    {
+        return $this->belongsTo(Section::class, 'section_id');
     }
 }

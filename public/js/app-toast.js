@@ -111,22 +111,38 @@
         var warning = body.getAttribute('data-flash-warning') || '';
         var info = body.getAttribute('data-flash-info') || '';
         var duration = parseInt(body.getAttribute('data-flash-duration') || '4000', 10);
+        var shown = new Set();
 
         if (success) {
             showToast(success, 'success', duration);
+            shown.add(success.trim());
             removeMatchingAlert('.main-content .alert.alert-success', success);
         }
         if (error) {
             showToast(error, 'error', duration);
+            shown.add(error.trim());
             removeMatchingAlert('.main-content .alert.alert-danger', error);
         }
         if (warning) {
             showToast(warning, 'warning', duration);
+            shown.add(warning.trim());
             removeMatchingAlert('.main-content .alert.alert-warning', warning);
         }
         if (info) {
             showToast(info, 'info', duration);
+            shown.add(info.trim());
             removeMatchingAlert('.main-content .alert.alert-info', info);
         }
+
+        // Fallback: convert any remaining warning alerts to bottom custom warning toast.
+        var warningAlerts = Array.prototype.slice.call(
+            document.querySelectorAll('.main-content .alert.alert-warning')
+        );
+        warningAlerts.forEach(function(el) {
+            var text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!text || shown.has(text)) return;
+            showToast(text, 'warning', duration);
+            el.remove();
+        });
     });
 })();

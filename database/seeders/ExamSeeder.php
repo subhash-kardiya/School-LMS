@@ -33,10 +33,12 @@ class ExamSeeder extends Seeder
             ->get();
 
         foreach ($classes as $class) {
+            $classNo = $this->extractClassNumber((string) ($class->name ?? ''));
+            $performance = $this->classPerformanceProfile($classNo);
+
             $subjects = Subject::query()
                 ->where('class_id', $class->id)
                 ->where('status', 1)
-                ->limit(3)
                 ->get();
 
             if ($subjects->isEmpty() || $class->sections->isEmpty()) {
@@ -55,12 +57,15 @@ class ExamSeeder extends Seeder
                     continue;
                 }
 
+                // Ensure unique date+time slots per class-section in seeded data.
+                $slotCounter = 0;
                 foreach ($subjects as $subject) {
                     $examTypes = ['Mid Term', 'Preliminary Exam', 'Final Exam'];
                     foreach ($examTypes as $index => $examType) {
-                        $examDate = now()->subDays(70 - ($index * 20) - random_int(0, 7));
+                        $examDate = now()->subDays(120 - $slotCounter);
+                        $slotCounter++;
                         $exam = Exam::factory()->state([
-                            'name' => $examType . ' - ' . $subject->name,
+                            'name' => $examType,
                             'academic_year_id' => $activeYear->id,
                             'class_id' => $class->id,
                             'section_id' => $section->id,
@@ -69,15 +74,22 @@ class ExamSeeder extends Seeder
                             'end_date' => $examDate->toDateString(),
                             'start_time' => '09:00:00',
                             'end_time' => '10:00:00',
-                            'room_no' => 'Room-' . (($class->id + $section->id) % 30 + 1),
+                            'room_no' => (string) (101 + (($class->id + $section->id) % 30)),
                             'total_mark' => 100,
                             'passing_mark' => 33,
                             'result_declared' => true,
                             'status' => true,
                         ])->create();
 
+                        $studentIds = $students->pluck('id')->shuffle()->values();
+                        $failCount = max(1, (int) ceil($studentIds->count() * ($performance['fail_rate'] ?? 0.10)));
+                        $failedStudentIds = $studentIds->take($failCount)->all();
+
                         foreach ($students as $student) {
-                            $marks = random_int(18, 99);
+                            $isFailStudent = in_array((int) $student->id, $failedStudentIds, true);
+                            $marks = $isFailStudent
+                                ? random_int((int) $performance['fail_min'], (int) $performance['fail_max'])
+                                : random_int((int) $performance['pass_min'], (int) $performance['pass_max']);
                             ExamMark::factory()->state([
                                 'exam_id' => $exam->id,
                                 'student_id' => $student->id,
@@ -99,13 +111,54 @@ class ExamSeeder extends Seeder
     private function gradeFromMarks(float $marks): string
     {
         return match (true) {
-            $marks >= 90 => 'A+',
-            $marks >= 80 => 'A',
-            $marks >= 70 => 'B+',
-            $marks >= 60 => 'B',
-            $marks >= 50 => 'C',
-            $marks >= 33 => 'D',
+            $marks >= 90 => 'A',
+            $marks >= 80 => 'B',
+            $marks >= 70 => 'C',
+            $marks >= 60 => 'D',
             default => 'F',
         };
+    }
+
+    private function extractClassNumber(string $className): int
+    {
+        if (preg_match('/\d+/', $className, $matches)) {
+            return (int) $matches[0];
+        }
+
+        return 0;
+    }
+
+    private function classPerformanceProfile(int $classNo): array
+    {
+        // High performing classes
+        if (in_array($classNo, [1, 5, 10], true)) {
+            return [
+                'pass_min' => 85,
+                'pass_max' => 99,
+                'fail_min' => 20,
+                'fail_max' => 32,
+                'fail_rate' => 0.04,
+            ];
+        }
+
+        // Low performing classes
+        if (in_array($classNo, [3, 7, 9], true)) {
+            return [
+                'pass_min' => 48,
+                'pass_max' => 78,
+                'fail_min' => 15,
+                'fail_max' => 32,
+                'fail_rate' => 0.28,
+            ];
+        }
+
+        // Medium performing classes
+        return [
+            'pass_min' => 68,
+            'pass_max' => 92,
+            'fail_min' => 18,
+            'fail_max' => 32,
+            'fail_rate' => 0.10,
+        ];
     }
 }

@@ -12,7 +12,8 @@
             <div class="d-flex gap-2">
                 @can('timetable_delete')
                     <form action="{{ route('timetable.destroy', $timetable->id) }}" method="POST"
-                        onsubmit="return confirm('Delete this entry?')">
+                        class="js-confirm-form" data-confirm-title="Delete Timetable Entry"
+                        data-confirm-message="Delete this entry?">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-light text-danger">
@@ -135,22 +136,6 @@
                                 value="{{ old('room', $timetable->room) }}" readonly>
                             <small class="text-muted">Auto fetched from Class Mapping (Class + Section).</small>
                             @error('room')
-                                <span class="text-danger d-block">{{ $message }}</span>
-                            @enderror
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Academic Year</label>
-                            <select name="academic_year_id"
-                                class="form-select @error('academic_year_id') is-invalid @enderror">
-                                <option value="">Select Year</option>
-                                @foreach ($academicYears as $year)
-                                    <option value="{{ $year->id }}"
-                                        {{ (int) old('academic_year_id', $timetable->academic_year_id) === (int) $year->id ? 'selected' : '' }}>
-                                        {{ $year->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @error('academic_year_id')
                                 <span class="text-danger d-block">{{ $message }}</span>
                             @enderror
                         </div>

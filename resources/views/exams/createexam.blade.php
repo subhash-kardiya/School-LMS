@@ -4,17 +4,48 @@
 
 @push('css')
     <link rel="stylesheet" href="{{ asset('css/exam-flow-modern.css') }}">
+    <style>
+        .exam-flow-modern #exam-list-table {
+            font-size: 0.92rem;
+        }
+
+        .exam-flow-modern #exam-list-table thead th {
+            font-size: 0.72rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 0.7rem 0.65rem;
+            white-space: nowrap;
+        }
+
+        .exam-flow-modern #exam-list-table tbody td {
+            padding: 0.62rem 0.65rem;
+            vertical-align: middle;
+        }
+
+        .exam-flow-modern #exam-list-table th:last-child,
+        .exam-flow-modern #exam-list-table td:last-child {
+            min-width: 140px;
+            white-space: nowrap;
+        }
+
+        .exam-flow-modern #exam-list-table td:last-child form {
+            display: inline-block;
+            margin: 0;
+        }
+
+        .exam-flow-modern #exam-list-table td:last-child .btn {
+            padding: 0.3rem 0.5rem;
+            line-height: 1.1;
+        }
+    </style>
 @endpush
 
 @section('content')
     <div class="container-fluid py-4 exam-flow-modern">
         @php
-            $sessionRole = strtolower((string) session('role'));
             $isTeacher =
-                $sessionRole === 'teacher' ||
                 request()->routeIs('teacher.*') ||
-                str_starts_with((string) request()->path(), 'teacher/') ||
-                auth()->user() instanceof \App\Models\Teacher;
+                str_starts_with((string) request()->path(), 'teacher/');
             $examCreateRoute = $isTeacher ? 'teacher.exams.type' : 'exams.createexam';
             $examScheduleRoute = $isTeacher ? 'teacher.exams.schedule' : 'exams.schedule';
             $examMarksRoute = $isTeacher ? 'teacher.exams.marks' : 'exams.marks';
@@ -56,13 +87,9 @@
                 {{ $flashError }}
             </div>
         @endif
-        @if (!empty($formErrors))
-            <div class="alert alert-danger border-0 shadow-sm mb-3">
-                <ul class="mb-0">
-                    @foreach ($formErrors as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
+        @if ($errors->any())
+            <div class="alert alert-danger mb-3">
+                Please fix the highlighted fields and try again.
             </div>
         @endif
 
@@ -83,14 +110,14 @@
 
             <div class="collapse {{ request()->boolean('open_form') ? 'show' : '' }}" id="createExamCollapse">
                 <div class="card-body">
-                    <form action="{{ route($examStoreRoute) }}" method="POST">
+                    <form id="examCreateForm" action="{{ route($examStoreRoute) }}" method="POST" novalidate>
                         @csrf
                         <div class="row g-4">
 
                             {{-- Exam Name --}}
                             <div class="col-md-6">
                                 <label class="form-label">Exam Name</label>
-                                <select name="name" class="form-select" required>
+                                <select name="name" class="form-select shadow-sm @error('name') is-invalid @enderror" required>
                                     <option value="">Select Exam Type</option>
                                     <option value="Mid Term" {{ old('name') === 'Mid Term' ? 'selected' : '' }}>Mid Term
                                     </option>
@@ -100,12 +127,15 @@
                                     <option value="Final Exam" {{ old('name') === 'Final Exam' ? 'selected' : '' }}>Final
                                         Exam</option>
                                 </select>
+                                @error('name')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Academic Year --}}
                             <div class="col-md-6">
                                 <label class="form-label">Academic Year</label>
-                                <select name="academic_year_id" class="form-select" required>
+                                <select name="academic_year_id" class="form-select shadow-sm @error('academic_year_id') is-invalid @enderror" required>
                                     @isset($academicYears)
                                         @php
                                             $selectedYearId = old('academic_year_id', $activeAcademicYearId ?? null);
@@ -118,14 +148,15 @@
                                         @endforeach
                                     @endisset
                                 </select>
-
-
+                                @error('academic_year_id')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Class --}}
                             <div class="col-md-6">
                                 <label class="form-label">Class</label>
-                                <select name="class_id" class="form-select" data-static-options="1" required>
+                                <select name="class_id" class="form-select shadow-sm @error('class_id') is-invalid @enderror" data-static-options="1" required>
                                     <option value="">Select Class</option>
                                     @isset($classes)
                                         @foreach ($classes as $class)
@@ -136,12 +167,15 @@
                                         @endforeach
                                     @endisset
                                 </select>
+                                @error('class_id')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Section --}}
                             <div class="col-md-6">
                                 <label class="form-label">Section</label>
-                                <select name="section_id" class="form-select" data-static-options="1">
+                                <select name="section_id" class="form-select shadow-sm @error('section_id') is-invalid @enderror" data-static-options="1">
                                     <option value="">Select Section</option>
                                     @isset($sections)
                                         @foreach ($sections as $section)
@@ -153,66 +187,114 @@
                                         @endforeach
                                     @endisset
                                 </select>
+                                @error('section_id')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label">Subject name</label>
-                                <select name="subject_name" class="form-select" required>
-                                    <option value="all_subjects" {{ old('subject_name', 'all_subjects') === 'all_subjects' ? 'selected' : '' }}>
-                                        All Subjects
-                                    </option>
+                                <label class="form-label">Subject Name</label>
+                                <select name="subject_name" class="form-select shadow-sm @error('subject_name') is-invalid @enderror" required>
+                                    <option value="">Select Subject name</option>
                                     {{-- Subjects will be populated via JavaScript --}}
                                 </select>
+                                @error('subject_name')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Start Date --}}
                             <div class="col-md-6">
                                 <label class="form-label">Start Date</label>
-                                <input type="date" name="start_date" class="form-control" required>
+                                <input type="date" name="start_date"
+                                    class="form-control shadow-sm @error('start_date') is-invalid @enderror"
+                                    value="{{ old('start_date') }}" required>
+                                @error('start_date')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- End Date --}}
                             <div class="col-md-6">
                                 <label class="form-label">End Date</label>
-                                <input type="date" name="end_date" class="form-control" required>
+                                <input type="date" name="end_date"
+                                    class="form-control shadow-sm @error('end_date') is-invalid @enderror"
+                                    value="{{ old('end_date') }}" required>
+                                @error('end_date')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Time --}}
                             <div class="col-md-6">
                                 <label class="form-label">Time</label>
-                                <input type="time" name="start_time" class="form-control" required>
+                                <input type="time" name="start_time"
+                                    class="form-control shadow-sm @error('start_time') is-invalid @enderror"
+                                    value="{{ old('start_time') }}" required>
+                                @error('start_time')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label">End Time</label>
-                                <input type="time" name="end_time" class="form-control" required>
+                                <input type="time" name="end_time"
+                                    class="form-control shadow-sm @error('end_time') is-invalid @enderror"
+                                    value="{{ old('end_time') }}" required>
+                                @error('end_time')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label">Room No</label>
-                                <input type="text" name="room_no" class="form-control" placeholder="Enter Room Number"
-                                    required>
+                                <select name="room_no" class="form-select shadow-sm @error('room_no') is-invalid @enderror" required>
+                                    <option value="">Select Room</option>
+                                    @isset($rooms)
+                                        @foreach($rooms as $room)
+                                            <option value="{{ $room->name }}" {{ old('room_no') == $room->name ? 'selected' : '' }}>
+                                                {{ $room->name }}
+                                            </option>
+                                        @endforeach
+                                    @endisset
+                                </select>
+                                @error('room_no')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Total Mark --}}
                             <div class="col-md-6">
                                 <label class="form-label">Total Marks</label>
-                                <input type="number" name="total_mark" class="form-control" value="100" required>
+                                <input type="number" name="total_mark"
+                                    class="form-control shadow-sm @error('total_mark') is-invalid @enderror"
+                                    value="{{ old('total_mark', 100) }}" required>
+                                @error('total_mark')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Passing Mark --}}
                             <div class="col-md-6">
                                 <label class="form-label">Passing Marks</label>
-                                <input type="number" name="passing_mark" class="form-control" value="33" required>
+                                <input type="number" name="passing_mark"
+                                    class="form-control shadow-sm @error('passing_mark') is-invalid @enderror"
+                                    value="{{ old('passing_mark', 33) }}" required>
+                                @error('passing_mark')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             {{-- Status --}}
                             <div class="col-md-12">
                                 <label class="form-label">Status</label>
-                                <select name="status" class="form-select" required>
-                                    <option value="1">Active</option>
-                                    <option value="0">Inactive</option>
+                                <select name="status" class="form-select shadow-sm @error('status') is-invalid @enderror" required>
+                                    <option value="1" {{ old('status', '1') == '1' ? 'selected' : '' }}>Active</option>
+                                    <option value="0" {{ old('status') == '0' ? 'selected' : '' }}>Inactive</option>
                                 </select>
+                                @error('status')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
 
                         </div>
@@ -242,8 +324,8 @@
                                 @endisset
                             </select>
                             <select id="exam-list-section-filter" class="form-select form-select-sm"
-                                style="min-width: 180px;">
-                                <option value="">All Sections</option>
+                                style="min-width: 180px;" disabled>
+                                <option value="">Select Class First</option>
                                 @isset($sections)
                                     @foreach ($sections as $section)
                                         <option value="{{ $section->id }}" data-class="{{ $section->class_id }}">
@@ -287,7 +369,10 @@
             const classSelect = document.querySelector('select[name="class_id"]');
             const sectionSelect = document.querySelector('select[name="section_id"]');
             const subjectSelect = document.querySelector('select[name="subject_name"]');
+            const roomInput = document.querySelector('input[name="room_no"]');
+            const examForm = document.getElementById('examCreateForm');
             const sectionSubjects = @json($sectionSubjects ?? []);
+            const subjectCatalog = @json(($subjects ?? collect())->map(fn($s) => ['id' => $s->id, 'name' => $s->name, 'class_id' => $s->class_id])->values()->all());
             const isTeacher = @json($isTeacher);
             const teacherAllowedClassIds = @json(($teacherAllowedClassIds ?? collect())->values()->all());
             const teacherAllowedSectionIds = @json(($teacherAllowedSectionIds ?? collect())->values()->all());
@@ -340,9 +425,6 @@
                     filtered.filter(item => teacherAllowedClassIds.includes(Number(item.value))) :
                     filtered;
                 renderOptions(classSelect, teacherScoped, 'Select Class');
-                if (classSelect && !classSelect.value && teacherScoped.length === 1) {
-                    classSelect.value = teacherScoped[0].value;
-                }
             }
 
             function applySectionFilter() {
@@ -358,16 +440,13 @@
                     filtered.filter(item => teacherAllowedSectionIds.includes(Number(item.value))) :
                     filtered;
                 renderOptions(sectionSelect, teacherScoped, 'Select Section');
-                if (sectionSelect && !sectionSelect.value && teacherScoped.length === 1) {
-                    sectionSelect.value = teacherScoped[0].value;
-                }
             }
 
-            function setAutoSubject() {
+            function setAutoSubject(forceFirst = false) {
                 const selectedClassId = classSelect ? String(classSelect.value || '') : '';
                 const selectedSectionId = sectionSelect ? String(sectionSelect.value || '') : '';
                 const selectedSubject = subjectSelect ? String(subjectSelect.value || '') : '';
-                subjectSelect.innerHTML = '<option value="all_subjects">All Subjects</option>';
+                subjectSelect.innerHTML = '<option value="">Select Subject name</option>';
                 if (!selectedClassId) return;
 
                 const mappedSubjects = sectionSubjects
@@ -380,35 +459,97 @@
                     .filter((name, index, arr) => name !== '' && arr.indexOf(name) === index)
                     .sort((a, b) => a.localeCompare(b));
 
-                mappedSubjects.forEach(name => {
+                const fallbackSubjects = subjectCatalog
+                    .filter(item => String(item.class_id) === selectedClassId && item.name)
+                    .map(item => String(item.name).trim())
+                    .filter((name, index, arr) => name !== '' && arr.indexOf(name) === index)
+                    .sort((a, b) => a.localeCompare(b));
+
+                const finalSubjects = mappedSubjects.length > 0 ? mappedSubjects : fallbackSubjects;
+
+                finalSubjects.forEach(name => {
                     const opt = document.createElement('option');
                     opt.value = name;
                     opt.textContent = name;
                     subjectSelect.appendChild(opt);
                 });
 
-                if (mappedSubjects.includes(selectedSubject)) {
+                if (forceFirst && finalSubjects.length > 0) {
+                    subjectSelect.value = finalSubjects[0];
+                } else if (finalSubjects.includes(selectedSubject)) {
                     subjectSelect.value = selectedSubject;
-                } else if (selectedSubject === 'all_subjects') {
-                    subjectSelect.value = 'all_subjects';
-                } else if (mappedSubjects.length === 1) {
-                    subjectSelect.value = mappedSubjects[0];
+                } else if (finalSubjects.length > 0) {
+                    subjectSelect.value = finalSubjects[0];
                 } else {
-                    subjectSelect.value = 'all_subjects';
+                    subjectSelect.value = '';
                 }
+            }
+
+            function setAutoRoom() {
+                if (!roomInput) return;
+
+                const selectedClassId = classSelect ? String(classSelect.value || '') : '';
+                const selectedSectionId = sectionSelect ? String(sectionSelect.value || '') : '';
+                const selectedSubject = subjectSelect ? String(subjectSelect.value || '') : '';
+
+                if (!selectedClassId || !selectedSectionId) {
+                    roomInput.value = '';
+                    return;
+                }
+
+                const normalizedSubject = selectedSubject.toLowerCase().trim();
+                const roomBySubject = sectionSubjects.find(item =>
+                    String(item.class_id) === selectedClassId &&
+                    String(item.section_id) === selectedSectionId &&
+                    String(item.subject_name || '').toLowerCase().trim() === normalizedSubject &&
+                    String(item.room_name || '').trim() !== ''
+                );
+
+                const roomFallback = sectionSubjects.find(item =>
+                    String(item.class_id) === selectedClassId &&
+                    String(item.section_id) === selectedSectionId &&
+                    String(item.room_name || '').trim() !== ''
+                );
+
+                const selectedRoom = (roomBySubject && roomBySubject.room_name) ||
+                    (roomFallback && roomFallback.room_name) || '';
+
+                roomInput.value = selectedRoom;
             }
 
             function applyListSectionFilter() {
                 if (!listClassFilter || !listSectionFilter) return;
                 const selectedClass = String(listClassFilter.value || '');
-                const filtered = listSectionOptions.filter(item => !item.value || !selectedClass || String(item
-                    .classId || '') === selectedClass);
+                const previousSection = listSectionFilter.value;
+
+                if (!selectedClass) {
+                    listSectionFilter.disabled = true;
+                    renderOptions(listSectionFilter, [], 'Select Class First');
+                    listSectionFilter.value = '';
+                    return;
+                }
+
+                const filtered = listSectionOptions.filter(item => !item.value || String(item.classId || '') ===
+                    selectedClass);
+                listSectionFilter.disabled = false;
                 renderOptions(listSectionFilter, filtered.filter(item => item.value), 'All Sections');
+
+                if (selectedClass && filtered.some(o => o.value === previousSection)) {
+                    listSectionFilter.value = previousSection;
+                } else {
+                    listSectionFilter.value = '';
+                }
             }
 
             function applyExamListFilter() {
                 if (examTable) {
-                    examTable.draw();
+                    // Class/section filter should be authoritative; clear any lingering text search.
+                    examTable.search('');
+                    const tableSearchInput = document.querySelector('#exam-list-table_filter input[type="search"]');
+                    if (tableSearchInput) {
+                        tableSearchInput.value = '';
+                    }
+                    examTable.ajax.reload(null, true);
                 }
             }
 
@@ -416,12 +557,101 @@
                 applyClassFilter();
                 applySectionFilter();
                 setAutoSubject();
+                setAutoRoom();
             }
+
+
+            const startDateInput = document.querySelector('input[name="start_date"]');
+            const endDateInput = document.querySelector('input[name="end_date"]');
+            const startTimeInput = document.querySelector('input[name="start_time"]');
+            const endTimeInput = document.querySelector('input[name="end_time"]');
+            const roomSelect = document.querySelector('select[name="room_no"]');
+
+            function fetchAvailableRooms() {
+                const startDate = startDateInput ? startDateInput.value : '';
+                const endDate = endDateInput ? endDateInput.value : '';
+                const startTime = startTimeInput ? startTimeInput.value : '';
+                const endTime = endTimeInput ? endTimeInput.value : '';
+
+                if (startDate && endDate && startTime && endTime) {
+                    const originalRoom = roomSelect.value;
+                    roomSelect.innerHTML = '<option value="">Loading available rooms...</option>';
+                    roomSelect.disabled = true;
+
+                    fetch(`{{ route('exams.available_rooms') }}?start_date=${startDate}&end_date=${endDate}&start_time=${startTime}&end_time=${endTime}`)
+                        .then(response => response.json())
+                        .then(rooms => {
+                            roomSelect.innerHTML = '<option value="">Select Room</option>';
+                            rooms.forEach(room => {
+                                const opt = document.createElement('option');
+                                opt.value = room.name;
+                                opt.textContent = room.name;
+                                roomSelect.appendChild(opt);
+                            });
+                            roomSelect.disabled = false;
+                            if (rooms.some(r => r.name === originalRoom)) {
+                                roomSelect.value = originalRoom;
+                            }
+                        })
+                        .catch(err => {
+                            console.error('Error fetching rooms:', err);
+                            roomSelect.innerHTML = '<option value="">Error loading rooms</option>';
+                            roomSelect.disabled = false;
+                        });
+                }
+            }
+
+            [startDateInput, endDateInput, startTimeInput, endTimeInput].forEach(input => {
+                if (input) {
+                    input.addEventListener('change', fetchAvailableRooms);
+                }
+            });
+
+            const sequentialFields = [
+                document.querySelector('select[name="name"]'),
+                document.querySelector('select[name="academic_year_id"]'),
+                document.querySelector('select[name="class_id"]'),
+                document.querySelector('select[name="section_id"]'),
+                document.querySelector('select[name="subject_name"]'),
+                startDateInput,
+                endDateInput,
+                startTimeInput,
+                endTimeInput,
+                roomSelect,
+                document.querySelector('input[name="total_mark"]'),
+                document.querySelector('input[name="passing_mark"]'),
+                document.querySelector('select[name="status"]')
+            ].filter(el => el !== null);
+
+            function updateSequentialFields() {
+                let allPreviousFilled = true;
+                sequentialFields.forEach((field, index) => {
+                    if (index === 0) {
+                        field.disabled = false;
+                    } else {
+                        field.disabled = !allPreviousFilled;
+                    }
+
+                    // Check if current field is filled to determine next field's state
+                    // section_id is nullable in backend, but we treat it as sequential step
+                    const val = field.value ? String(field.value).trim() : '';
+                    if (val === '') {
+                        allPreviousFilled = false;
+                    }
+                });
+            }
+
+            sequentialFields.forEach(field => {
+                field.addEventListener('change', updateSequentialFields);
+                field.addEventListener('input', updateSequentialFields);
+            });
 
             if (classSelect) {
                 classSelect.addEventListener('change', function() {
                     applySectionFilter();
-                    setAutoSubject();
+                    setAutoSubject(true);
+                    setAutoRoom();
+                    updateSequentialFields();
                 });
             }
 
@@ -430,12 +660,28 @@
                     applyClassFilter();
                     applySectionFilter();
                     setAutoSubject();
+                    setAutoRoom();
+                    updateSequentialFields();
                 });
             }
 
             if (sectionSelect) {
-                sectionSelect.addEventListener('change', setAutoSubject);
+                sectionSelect.addEventListener('change', function() {
+                    setAutoSubject(true);
+                    setAutoRoom();
+                    updateSequentialFields();
+                });
             }
+
+            if (subjectSelect) {
+                subjectSelect.addEventListener('change', () => {
+                   setAutoRoom();
+                   updateSequentialFields();
+                });
+            }
+
+            // Validation UI follows master-module pattern:
+            // server-side error blocks + is-invalid classes in Blade.
 
             if (listClassFilter) {
                 listClassFilter.addEventListener('change', function() {
@@ -452,11 +698,18 @@
                 examTable = $('#exam-list-table').DataTable({
                     processing: true,
                     serverSide: true,
+                    dom: 'lfrtip',
+                    paging: true,
+                    lengthChange: true,
+                    pageLength: 20,
+                    stateSave: false,
                     ajax: {
                         url: "{{ route($examDataRoute) }}",
+                        type: "GET",
                         data: function(d) {
                             d.class_id = listClassFilter ? listClassFilter.value : '';
                             d.section_id = listSectionFilter ? listSectionFilter.value : '';
+                            d._t = Date.now(); // avoid stale cached responses on rapid filter changes
                         }
                     },
                     columns: [{
@@ -508,8 +761,8 @@
             }
 
             applyListSectionFilter();
-            applyExamListFilter();
             initializeFormAutoSelection();
+            updateSequentialFields();
 
         });
     </script>

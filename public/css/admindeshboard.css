@@ -1558,3 +1558,185 @@
     border-radius: 10px;
     background: #f8fbff;
 }
+
+/* Grade trend modern block */
+.adminx-grade-card {
+    background:
+        radial-gradient(circle at 8% 0%, rgba(37, 99, 235, 0.08), rgba(37, 99, 235, 0) 28%),
+        radial-gradient(circle at 95% 0%, rgba(56, 189, 248, 0.08), rgba(56, 189, 248, 0) 30%),
+        linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    border: 1px solid #d7e4fb;
+}
+
+.adminx-grade-card .adminx-card-head {
+    align-items: center;
+}
+
+.adminx-grade-card .adminx-grade {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ffffff 0%, #edf4ff 100%);
+    border: 1px solid #cfe0ff;
+    box-shadow: 0 8px 16px rgba(30, 64, 175, 0.12);
+}
+
+.adminx-grade-card .adminx-grade-value {
+    font-size: 40px;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: #0f172a;
+}
+
+.adminx-grade-card .adminx-grade small {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+    color: #475569;
+}
+
+.adminx-grade-card .adminx-grade-insights {
+    margin: 2px 0 12px;
+}
+
+.adminx-grade-card .grade-chip {
+    border-radius: 999px;
+    font-size: 12px;
+    padding: 6px 12px;
+}
+
+.adminx-grade-card .adminx-chart-wrap-bar {
+    border: 1px solid #deebff;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+    padding: 12px 12px 8px;
+}
+
+/* White theme override for admin dashboard cards */
+.adminx-dashboard {
+    background: #f5f7fb;
+    border: 1px solid #e5eaf3;
+}
+
+.adminx-card {
+    background: #ffffff !important;
+    border: 1px solid #e3e8f2 !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06) !important;
+}
+
+.adminx-kpi-item {
+    background: #ffffff !important;
+    border: 1px solid #dde5f1 !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08) !important;
+}
+
+.adminx-kpi-item small {
+    color: #64748b !important;
+}
+
+.adminx-kpi-item strong {
+    color: #0f172a !important;
+}
+
+.adminx-kpis .adminx-kpi-link:nth-child(1) .adminx-kpi-item,
+.adminx-kpis .adminx-kpi-link:nth-child(2) .adminx-kpi-item,
+.adminx-kpis .adminx-kpi-link:nth-child(3) .adminx-kpi-item,
+.adminx-kpis .adminx-kpi-link:nth-child(4) .adminx-kpi-item,
+.adminx-kpis .adminx-kpi-link:nth-child(5) .adminx-kpi-item {
+    background: #ffffff !important;
+}
+
+/* Final responsive fixes for admin dashboard cards */
+@media (max-width: 1200px) {
+    .adminx-kpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+
+    .adminx-card-head {
+        flex-wrap: wrap;
+    }
+
+    .adminx-admission-card .adminx-card-head .btn-primary {
+        width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .adminx-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px;
+    }
+
+    .adminx-kpi-item {
+        min-height: 82px;
+        padding: 10px;
+    }
+
+    .adminx-kpi-item strong {
+        font-size: 24px;
+    }
+
+    .adminx-card-head {
+        gap: 8px;
+    }
+
+    .adminx-up-item,
+    .adminx-staff-card .adminx-staff-row,
+    .adminx-top-card .adminx-top-item {
+        grid-template-columns: 1fr;
+        align-items: flex-start;
+    }
+
+    .adminx-up-badge,
+    .adminx-exp-badge,
+    .adminx-top-score {
+        margin-top: 6px;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .adminx-dashboard {
+        padding: 8px !important;
+    }
+
+    .adminx-card,
+    .adminx-kpi-item {
+        min-width: 0;
+    }
+
+    .adminx-card-head h5,
+    .adminx-card-head h6 {
+        font-size: 13px;
+        line-height: 1.3;
+    }
+
+    .adminx-card-head p {
+        font-size: 11px;
+        line-height: 1.35;
+    }
+
+    .adminx-upcoming-viewport,
+    .adminx-right-stack .adminx-upcoming-viewport {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .adminx-admission-card .table-responsive {
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .adminx-admission-table {
+        min-width: 640px;
+    }
+}
+
+@media (max-width: 480px) {
+    .adminx-kpis {
+        grid-template-columns: 1fr !important;
+    }
+}

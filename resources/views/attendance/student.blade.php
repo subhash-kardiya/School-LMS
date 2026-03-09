@@ -21,7 +21,9 @@
         <div id="attm-summary">
             @include('attendance.partials.monthly-summary', [
                 'daysInMonth' => count($monthlyData['days']),
-                'counts' => $monthlyData['counts'],
+                'totalStudents' => 1,
+                'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
+                'counts' => $dailyCounts ?? $monthlyData['counts'],
                 'percent' => $percent,
             ])
         </div>

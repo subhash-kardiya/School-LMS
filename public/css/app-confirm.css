@@ -1,0 +1,71 @@
+.app-confirm-modal .app-confirm-dialog {
+    margin-top: 28px;
+}
+
+.app-confirm-modal .modal-content {
+    border: 2px solid #7a828c;
+    border-radius: 28px;
+    overflow: hidden;
+    background: #bfc8d1;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.25);
+}
+
+.app-confirm-modal .modal-body {
+    padding: 2.1rem 1.4rem 0.9rem;
+    text-align: center;
+}
+
+.app-confirm-modal .app-confirm-icon-wrap {
+    display: none;
+}
+
+.app-confirm-modal .app-confirm-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(145deg, #dbeafe, #bfdbfe);
+    color: #1d4ed8;
+    font-size: 1.25rem;
+}
+
+.app-confirm-modal .app-confirm-title {
+    display: none;
+}
+
+.app-confirm-modal .app-confirm-message {
+    color: #111827;
+    line-height: 1.45;
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+.app-confirm-modal .modal-footer {
+    border-top: 0;
+    padding: 0.7rem 1.25rem 2rem;
+    justify-content: center;
+    gap: 0.55rem;
+}
+
+.app-confirm-modal .modal-footer .btn {
+    min-width: 96px;
+    border-radius: 6px;
+    font-weight: 700;
+    padding: 0.45rem 1rem;
+    border-width: 1px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+#appConfirmCancelBtn {
+    background: linear-gradient(180deg, #ff5b4d 0%, #ec170f 100%);
+    border-color: #cd120d;
+    color: #fff;
+}
+
+#appConfirmOkBtn {
+    background: #32465a;
+    border-color: #2a3a4a;
+    color: #fff;
+}

@@ -37,6 +37,7 @@
             </div>
         </div>
     </div>
+
 @endsection
 
 @push('css')
@@ -96,6 +97,7 @@
             });
 
             $('.dataTables_length select').addClass('form-select-sm');
+
         });
 
     </script>

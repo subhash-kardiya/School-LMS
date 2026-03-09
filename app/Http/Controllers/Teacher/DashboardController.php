@@ -16,6 +16,7 @@ use App\Models\Timetable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
@@ -25,7 +26,7 @@ class DashboardController extends Controller
         $teacherId = (int) session('auth_id');
         $yearId = session('selected_academic_year_id');
         $today = Carbon::today();
-        $cacheKey = 'teacher_dashboard:v2:' . $teacherId . ':' . ($yearId ?: 'all') . ':' . $today->toDateString();
+        $cacheKey = 'teacher_dashboard:v4:' . $teacherId . ':' . ($yearId ?: 'all') . ':' . $today->toDateString();
         $cached = Cache::get($cacheKey);
         if (is_array($cached)) {
             return view('dashboard.teacher', $cached);
@@ -56,6 +57,16 @@ class DashboardController extends Controller
             ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId));
 
         $myStudentsCount = (clone $studentBaseQuery)->count();
+
+        $canAccess = function (?string $permissionSlug = null) use ($teacher): bool {
+            if (!$permissionSlug) {
+                return true;
+            }
+            if (!method_exists($teacher, 'hasPermission')) {
+                return true;
+            }
+            return (bool) $teacher->hasPermission($permissionSlug);
+        };
 
         $attendanceTodayAgg = Attendance::query()
             ->join('students', 'students.id', '=', 'attendances.student_id')
@@ -108,7 +119,7 @@ class DashboardController extends Controller
         $todayName = $today->format('l');
         $todaysLecturesCount = Timetable::query()
             ->where('teacher_id', $teacherId)
-            ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId))
+            ->when($yearId, fn($q) => $q->whereHas('class', fn($classQ) => $classQ->where('academic_year_id', $yearId)))
             ->where('day_of_week', $todayName)
             ->count();
 
@@ -131,6 +142,39 @@ class DashboardController extends Controller
                 })
                 ->count();
         }
+
+        $teacherTopCards = collect([
+            [
+                'label' => 'Total Classes',
+                'icon' => 'bi-journals',
+                'route' => 'teacher.timetable',
+                'permission' => 'timetable.view_own',
+                'value' => (int) $assignedClassesCount,
+            ],
+            [
+                'label' => 'Total Students',
+                'icon' => 'bi-mortarboard',
+                'route' => 'teacher.attendance.mark',
+                'permission' => 'attendance_mark',
+                'value' => (int) $myStudentsCount,
+            ],
+            [
+                'label' => "Today's Lectures",
+                'icon' => 'bi-calendar3',
+                'route' => 'teacher.timetable',
+                'permission' => 'timetable.view_own',
+                'value' => (int) $todaysLecturesCount,
+            ],
+            [
+                'label' => 'Pending Review',
+                'icon' => 'bi-journal-check',
+                'route' => 'teacher.homework.list',
+                'permission' => 'homework_list',
+                'value' => (int) $pendingReviewCount,
+            ],
+        ])->filter(function ($item) use ($canAccess) {
+            return Route::has((string) $item['route']) && $canAccess($item['permission'] ?? null);
+        })->values();
 
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $weekDates = collect(range(0, 5))->map(fn($i) => $weekStart->copy()->addDays($i));
@@ -357,7 +401,7 @@ class DashboardController extends Controller
         $rawLectures = Timetable::query()
             ->with(['class:id,name', 'section:id,name', 'subject:id,name'])
             ->where('teacher_id', $teacherId)
-            ->when($yearId, fn($q) => $q->where('academic_year_id', $yearId))
+            ->when($yearId, fn($q) => $q->whereHas('class', fn($classQ) => $classQ->where('academic_year_id', $yearId)))
             ->get();
 
         $dayOrder = ['Monday' => 1, 'Tuesday' => 2, 'Wednesday' => 3, 'Thursday' => 4, 'Friday' => 5, 'Saturday' => 6];
@@ -412,6 +456,73 @@ class DashboardController extends Controller
             })
             ->values();
 
+        $attendanceByClassLabel = collect();
+        foreach ($assignedClasses as $idx => $assignedClass) {
+            $label = (string) ($assignedClass->name ?? ('Class ' . ($idx + 1)));
+            $presentCount = (int) ($classAttendancePresentData[$idx] ?? 0);
+            $absentCount = (int) ($classAttendanceAbsentData[$idx] ?? 0);
+            $totalCount = $presentCount + $absentCount;
+            $attendanceByClassLabel[$label] = $totalCount > 0
+                ? round(($presentCount / $totalCount) * 100, 1)
+                : 0.0;
+        }
+
+        $pendingByClassLabel = collect();
+        foreach ($homeworkClassLabels as $idx => $label) {
+            $pendingByClassLabel[(string) $label] = (int) ($homeworkClassPendingData[$idx] ?? 0);
+        }
+
+        $classHealthRows = $myClassRows
+            ->map(function ($row) use ($attendanceByClassLabel, $pendingByClassLabel) {
+                $classLabel = (string) ($row['class'] ?? '-');
+                $attendancePct = (float) ($attendanceByClassLabel[$classLabel] ?? 0);
+                $pendingHomework = (int) ($pendingByClassLabel[$classLabel] ?? 0);
+                $healthState = $attendancePct >= 90 && $pendingHomework <= 3
+                    ? 'On Track'
+                    : ($attendancePct >= 75 && $pendingHomework <= 10 ? 'Monitor' : 'Attention');
+                return [
+                    'class' => $classLabel,
+                    'subject' => (string) ($row['subject'] ?? '-'),
+                    'students' => (int) ($row['students'] ?? 0),
+                    'attendance_pct' => $attendancePct,
+                    'pending_homework' => $pendingHomework,
+                    'health_state' => $healthState,
+                ];
+            })
+            ->values();
+
+        $markedClassIdsToday = collect(array_keys($presentByClass))
+            ->merge(array_keys($absentByClass))
+            ->unique()
+            ->values();
+        $classesWithoutAttendanceToday = $assignedClasses
+            ->filter(fn($c) => !$markedClassIdsToday->contains((int) $c->id))
+            ->count();
+
+        $actionRequired = collect([
+            [
+                'label' => 'Pending Homework Review',
+                'count' => (int) $pendingReviewCount,
+                'severity' => $pendingReviewCount > 10 ? 'high' : ($pendingReviewCount > 0 ? 'medium' : 'low'),
+                'url' => route('teacher.homework.list'),
+                'hint' => 'Submissions waiting for feedback',
+            ],
+            [
+                'label' => 'Classes Without Attendance',
+                'count' => (int) $classesWithoutAttendanceToday,
+                'severity' => $classesWithoutAttendanceToday > 0 ? 'high' : 'low',
+                'url' => route('teacher.attendance.mark'),
+                'hint' => 'Today attendance not fully marked',
+            ],
+            [
+                'label' => 'Upcoming Homework Deadlines',
+                'count' => (int) $activeHomeworkCount,
+                'severity' => $activeHomeworkCount >= 8 ? 'medium' : 'low',
+                'url' => route('teacher.homework.list'),
+                'hint' => 'Active homework items',
+            ],
+        ])->values();
+
         $quickActions = collect([
             ['label' => 'Mark Attendance', 'icon' => 'bi-check2-square', 'url' => route('teacher.attendance.mark')],
             ['label' => 'Add Homework', 'icon' => 'bi-journal-plus', 'url' => route('teacher.homework.create')],
@@ -426,7 +537,7 @@ class DashboardController extends Controller
                 ->join('students', 'students.id', '=', 'homework_submissions.student_id')
                 ->whereIn('homework_submissions.homework_id', $myHomeworkIds)
                 ->orderByDesc('homework_submissions.submitted_at')
-                ->limit(6)
+                ->limit(5)
                 ->get([
                     'students.student_name',
                     'students.class_id',
@@ -441,6 +552,8 @@ class DashboardController extends Controller
                         'homework' => $row->homework_title,
                         'submitted' => Carbon::parse($row->submitted_at)->diffForHumans(),
                         'state' => filled($row->feedback) ? 'Reviewed' : 'Pending review',
+                        'review_url' => route('teacher.homework.list'),
+                        'message_url' => route('teacher.communication.announcements.create'),
                     ];
                 })
                 ->values();
@@ -474,6 +587,7 @@ class DashboardController extends Controller
             'attendancePresentWeekData',
             'attendanceAbsentWeekData',
             'attendanceWeekRange',
+            'teacherTopCards',
             'sectionLabels',
             'sectionStudentData',
             'classPerfLabels',
@@ -499,6 +613,8 @@ class DashboardController extends Controller
             'upcomingLectures',
             'todaySchedule',
             'myClassRows',
+            'classHealthRows',
+            'actionRequired',
             'recentSubmissions',
             'latestAnnouncements',
             'quickActions'

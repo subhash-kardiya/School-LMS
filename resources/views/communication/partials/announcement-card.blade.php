@@ -40,11 +40,11 @@
                 </a>
                 <form method="POST"
                     action="{{ $role === 'teacher' ? route('teacher.communication.announcements.destroy', $announcement) : route('communication.announcements.destroy', $announcement) }}"
-                    class="d-inline">
+                    class="d-inline js-confirm-form" data-confirm-title="Delete Announcement"
+                    data-confirm-message="Delete this announcement?">
                     @csrf
                     @method('DELETE')
-                    <button class="btn btn-sm btn-outline-danger"
-                        onclick="return confirm('Delete this announcement?')">Delete</button>
+                    <button class="btn btn-sm btn-outline-danger">Delete</button>
                 </form>
             @else
                 <span class="text-muted small">Read only</span>

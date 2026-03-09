@@ -24,7 +24,7 @@ class ExamFactory extends Factory
             'end_date' => $end->format('Y-m-d'),
             'start_time' => '09:00:00',
             'end_time' => '10:00:00',
-            'room_no' => 'Room-1',
+            'room_no' => '101',
             'total_mark' => 100,
             'passing_mark' => 33,
             'result_declared' => false,

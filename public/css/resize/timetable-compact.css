@@ -92,6 +92,35 @@
   margin-top: 14px;
 }
 
+.tt-print-plain {
+  display: none;
+}
+
+.tt-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.tt-print-table th,
+.tt-print-table td {
+  border: 1px solid #000;
+  padding: 4px;
+  vertical-align: top;
+  font-size: 10px;
+  line-height: 1.25;
+  color: #000;
+  background: #fff;
+}
+
+.tt-print-empty {
+  border: 1px solid #000;
+  padding: 8px;
+  font-size: 11px;
+  color: #000;
+  background: #fff;
+}
+
 /* Grid Table */
 .tt-grid {
   width: 100%;
@@ -477,7 +506,7 @@
 @media print {
   @page {
     size: A4 landscape;
-    margin: 10mm;
+    margin: 0;
   }
 
   html,
@@ -486,16 +515,43 @@
     padding: 0 !important;
   }
 
-  .tt-header {
-    background: #6f6fd9 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  .container-fluid,
+  .timetable-module-compact,
+  .timetable-module-compact .tt-print-area {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    border-radius: 0 !important;
   }
 
-  .tt-grid thead th {
-    background: #6f6fd9 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  .tt-header,
+  .tt-title,
+  .tt-print-area,
+  .tt-grid-wrap,
+  .tt-grid,
+  .tt-grid th,
+  .tt-grid td,
+  .tt-grid thead th,
+  .tt-grid th:first-child,
+  .tt-grid td:first-child,
+  .tt-card,
+  .tt-break-cell,
+  .tt-room {
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: economy !important;
+    print-color-adjust: economy !important;
+  }
+
+  .tt-grid th,
+  .tt-grid td,
+  .tt-card,
+  .tt-break-cell {
+    border: 1px solid #000 !important;
   }
 
   .tt-card {
@@ -511,13 +567,83 @@
   }
 
   .tt-grid-wrap {
-    overflow: visible !important;
-    box-shadow: none !important;
+    display: none !important;
   }
 
   .tt-grid {
     min-width: 0 !important;
     width: 100% !important;
+    table-layout: fixed !important;
+  }
+
+  .tt-grid thead th,
+  .tt-grid td {
+    padding: 4px !important;
+    font-size: 10px !important;
+    overflow: visible !important;
+  }
+
+  .tt-grid th:first-child,
+  .tt-grid td:first-child {
+    position: static !important;
+    left: auto !important;
+    box-shadow: none !important;
+    width: 85px !important;
+  }
+
+  .tt-slot {
+    white-space: normal !important;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+  }
+
+  .tt-card {
+    min-height: 0 !important;
+    margin-bottom: 4px !important;
+    padding: 5px 6px !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    animation: none !important;
+    outline: none !important;
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  .tt-card * {
+    visibility: visible !important;
+  }
+
+  .tt-card .tt-title,
+  .tt-card .tt-meta,
+  .tt-room {
+    color: #000 !important;
+  }
+
+  .tt-card .tt-title {
+    font-size: 10.5px !important;
+    margin-bottom: 2px !important;
+    line-height: 1.2 !important;
+  }
+
+  .tt-card .tt-meta {
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+    margin-bottom: 1px !important;
+  }
+
+  .tt-card .tt-time {
+    font-weight: 700 !important;
+  }
+
+  .tt-room,
+  .tt-badge {
+    border: 1px solid #000 !important;
+    background: #fff !important;
+    padding: 1px 6px !important;
+  }
+
+  .tt-badge {
+    display: none !important;
   }
 
   body * {
@@ -530,10 +656,128 @@
   }
 
   .tt-print-area {
-    position: absolute;
+    position: fixed !important;
     left: 0;
     top: 0;
+    right: 0;
     width: 100%;
+    zoom: 0.88;
+    margin: 0 !important;
+    padding-top: 0 !important;
+  }
+
+  .tt-print-heading {
+    margin-top: 0 !important;
+  }
+
+  .tt-print-plain {
+    display: block !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+
+  .tt-print-table {
+    width: 100% !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: 1px solid #9db8e8 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    table-layout: fixed !important;
+  }
+
+  .tt-print-heading {
+    margin: 0 0 6px 0 !important;
+    padding: 6px 8px !important;
+    border: 1px solid #9db8e8 !important;
+    border-radius: 8px !important;
+    background: linear-gradient(120deg, #e2efff 0%, #f2f8ff 100%) !important;
+    color: #0f2d63 !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.2px !important;
+  }
+
+  .tt-print-table thead th {
+    background: linear-gradient(120deg, #d9e9ff 0%, #e9f3ff 100%) !important;
+    color: #0f2d63 !important;
+    font-size: 10.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.2px !important;
+    text-align: center !important;
+    padding: 6px 5px !important;
+    border-right: 1px solid #b8d0f4 !important;
+    border-bottom: 1px solid #9db8e8 !important;
+  }
+
+  .tt-print-table thead th:last-child {
+    border-right: none !important;
+  }
+
+  .tt-print-table tbody td {
+    font-size: 9.5px !important;
+    line-height: 1.25 !important;
+    color: #132039 !important;
+    background: #ffffff !important;
+    border-right: 1px solid #d7e3f7 !important;
+    border-bottom: 1px solid #d7e3f7 !important;
+    padding: 5px !important;
+    vertical-align: top !important;
+  }
+
+  .tt-print-table tbody tr td:first-child {
+    background: #f2f7ff !important;
+    color: #0f2d63 !important;
+    font-weight: 800 !important;
+    text-align: center !important;
+    white-space: normal !important;
+  }
+
+  .tt-print-table tbody tr:last-child td {
+    border-bottom: none !important;
+  }
+
+  .tt-print-table tbody td:last-child {
+    border-right: none !important;
+  }
+
+  .tt-print-table tbody td > div {
+    border: 1px solid #c9daf6 !important;
+    background: #f6faff !important;
+    border-radius: 8px !important;
+    padding: 4px 5px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .tt-print-table tbody td > div:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .tt-print-table tbody td strong {
+    display: block !important;
+    color: #0e2f6a !important;
+    font-size: 10px !important;
+    margin-bottom: 2px !important;
+    line-height: 1.2 !important;
+    word-break: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .tt-print-table tbody hr {
+    border: 0 !important;
+    border-top: 1px dashed #c8d8f3 !important;
+    margin: 4px 0 !important;
+  }
+
+  .tt-print-empty {
+    border: 1px solid #9db8e8 !important;
+    border-radius: 8px !important;
+    background: #f4f9ff !important;
+    color: #0f2d63 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    padding: 10px !important;
+    text-align: center !important;
   }
 }
 
@@ -1413,5 +1657,201 @@
 
   .timetable-module-compact .tt-room {
     font-size: 0.66rem;
+  }
+}
+
+/* ============================================
+   TIMETABLE UI UPGRADE (SCREEN ONLY)
+   ============================================ */
+@media screen {
+  .timetable-module-compact {
+    --tt-modern-bg1: #eef5ff;
+    --tt-modern-bg2: #f7fbff;
+    --tt-modern-border: #d4e4ff;
+    --tt-modern-shadow: 0 20px 40px rgba(15, 23, 42, 0.12);
+    --tt-modern-text: #0f172a;
+    --tt-modern-muted: #475569;
+    --tt-modern-accent: #0f6cff;
+    --tt-modern-accent-2: #17a6ff;
+  }
+
+  .timetable-module-compact .tt-print-area {
+    background:
+      radial-gradient(circle at 6% 0%, rgba(15, 108, 255, 0.15), transparent 35%),
+      radial-gradient(circle at 100% 0%, rgba(23, 166, 255, 0.14), transparent 32%),
+      linear-gradient(180deg, var(--tt-modern-bg1) 0%, var(--tt-modern-bg2) 100%);
+    border: 1px solid var(--tt-modern-border);
+    box-shadow: var(--tt-modern-shadow);
+    border-radius: 20px;
+    padding: 14px;
+  }
+
+  .timetable-module-compact .tt-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-radius: 14px;
+    padding: 12px 14px;
+    background: linear-gradient(115deg, var(--tt-modern-accent) 0%, var(--tt-modern-accent-2) 100%);
+    box-shadow: 0 10px 22px rgba(15, 108, 255, 0.3);
+  }
+
+  .timetable-module-compact .tt-head-copy {
+    min-width: 210px;
+  }
+
+  .timetable-module-compact .tt-title {
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    color: #fff;
+  }
+
+  .timetable-module-compact .tt-subtitle {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.88);
+    margin-top: 2px;
+    letter-spacing: 0.2px;
+  }
+
+  .timetable-module-compact .tt-controls .form-select,
+  .timetable-module-compact .tt-controls .form-control,
+  .timetable-module-compact .tt-controls .btn {
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+    font-weight: 600;
+  }
+
+  .timetable-module-compact .tt-grid-wrap {
+    margin-top: 12px;
+    border-radius: 16px;
+    border: 1px solid var(--tt-modern-border);
+    overflow: auto;
+    background: #f8fbff;
+  }
+
+  .timetable-module-compact .tt-grid thead th {
+    background: linear-gradient(120deg, #1b7bff 0%, #28a8ff 100%);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.35);
+    font-size: 0.79rem;
+    letter-spacing: 0.2px;
+  }
+
+  .timetable-module-compact .tt-grid th:first-child,
+  .timetable-module-compact .tt-grid td:first-child {
+    background: linear-gradient(180deg, #edf4ff 0%, #e4eeff 100%);
+    color: #0f172a;
+    font-weight: 700;
+  }
+
+  .timetable-module-compact .tt-grid tbody tr td {
+    transition: background 0.2s ease;
+  }
+
+  .timetable-module-compact .tt-grid tbody tr:hover td:not(:first-child) {
+    background: #f2f8ff;
+  }
+
+  .timetable-module-compact .tt-card {
+    border-radius: 12px;
+    border: 1px solid rgba(15, 108, 255, 0.18);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 249, 255, 0.94) 100%);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+    padding: 10px 10px 9px;
+    min-height: 72px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+
+  .timetable-module-compact .tt-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(15, 108, 255, 0.42);
+    box-shadow: 0 14px 24px rgba(15, 108, 255, 0.2);
+  }
+
+  .timetable-module-compact .tt-title-row {
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  .timetable-module-compact .tt-card .tt-title {
+    color: var(--tt-modern-text);
+    font-size: 0.86rem;
+    font-weight: 800;
+    line-height: 1.25;
+    margin: 0;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .timetable-module-compact .tt-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .timetable-module-compact .tt-chip {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid #cfe0ff;
+    background: #f3f8ff;
+    color: var(--tt-modern-muted);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    line-height: 1.2;
+    word-break: normal;
+    white-space: normal;
+  }
+
+  .timetable-module-compact .tt-chip-time {
+    display: inline-flex;
+    margin-top: 5px;
+    border-color: #b8d5ff;
+    background: #eaf3ff;
+    color: #0b4dc9;
+    white-space: nowrap;
+  }
+
+  .timetable-module-compact .tt-room {
+    border-radius: 999px;
+    border: 1px solid #cfe0ff;
+    background: #eef5ff;
+    color: #1e3a8a;
+    padding: 2px 8px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .timetable-module-compact .tt-badge {
+    margin-top: 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    background: #fff7e6;
+    color: #a14d00;
+    font-size: 0.67rem;
+    font-weight: 800;
+  }
+
+  .timetable-module-compact .tt-break-cell {
+    border-radius: 10px;
+    font-size: 0.75rem;
+    letter-spacing: 0.2px;
+    font-weight: 800;
+  }
+
+  .timetable-module-compact .tt-empty {
+    border-radius: 10px;
+    border: 1px dashed #c7daff;
+    background: #f5f9ff;
+    color: #5b6b84;
+    font-weight: 700;
   }
 }

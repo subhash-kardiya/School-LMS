@@ -34,7 +34,8 @@
                             <tr>
                                 <th width="20">#</th>
                                 <th>Student</th>
-                                <th>Username</th>
+                                <th>Class</th>
+                                <th>Section</th>
                                 <th>Email</th>
                                 <th>Status</th>
                                 <th>Actions</th>
@@ -112,10 +113,17 @@
                         }
                     },
                     {
-                        data: 'username',
-                        name: 'username',
+                        data: 'class_name',
+                        name: 'class.name',
                         render: function(data) {
-                            return `<span class="username-badge">${data}</span>`;
+                            return `<span class="username-badge">${data ?? 'N/A'}</span>`;
+                        }
+                    },
+                    {
+                        data: 'section_name',
+                        name: 'section.name',
+                        render: function(data) {
+                            return `<span class="username-badge">${data ?? 'N/A'}</span>`;
                         }
                     },
                     {
@@ -199,7 +207,6 @@
                         flex: '0 0 auto',
                         display: 'inline-block'
                     });
-
                     $grid.append('<span class="student-filter-label">Filter Class</span>');
                     $grid.append($class);
                     $grid.append($section);

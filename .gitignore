@@ -22,3 +22,7 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+tmp_show*
+tmp_tail_log*
+tmp_read_log.ps1
+tmp_*

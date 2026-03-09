@@ -15,7 +15,23 @@
             </a>
             <?php endif; ?>
         </div>
+</div>
+
+    <?php if(session('success')): ?>
+    <div class="alert alert-success border-0 shadow-sm mb-3">
+        <?php echo e(session('success')); ?>
     </div>
+    <?php endif; ?>
+    <?php if(session('error')): ?>
+    <div class="alert alert-danger border-0 shadow-sm mb-3">
+        <?php echo e(session('error')); ?>
+    </div>
+    <?php endif; ?>
+    <?php if(session('warning')): ?>
+    <div class="alert alert-warning border-0 shadow-sm mb-3">
+        <?php echo e(session('warning')); ?>
+    </div>
+    <?php endif; ?>
 
 
     <!-- TABLE -->

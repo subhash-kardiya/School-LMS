@@ -28,8 +28,14 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Capacity</label>
-                            <input type="number" name="capacity" class="form-control @error('capacity') is-invalid @enderror"
-                                value="{{ old('capacity') }}" min="1" placeholder="e.g. 40">
+                            <select name="capacity" class="form-select @error('capacity') is-invalid @enderror">
+                                <option value="">Select Capacity</option>
+                                @for ($i = 1; $i <= 20; $i++)
+                                    <option value="{{ $i }}" {{ (string) old('capacity') === (string) $i ? 'selected' : '' }}>
+                                        {{ $i }}
+                                    </option>
+                                @endfor
+                            </select>
                             @error('capacity')
                                 <span class="text-danger d-block">{{ $message }}</span>
                             @enderror

@@ -35,14 +35,20 @@ class CertificateSeeder extends Seeder
         foreach ($students as $student) {
             $status = fake()->randomElement(['approved', 'approved', 'pending', 'rejected']);
             $type = fake()->randomElement(['bonafide', 'leaving']);
+            $issueDate = $status === 'approved'
+                ? now()->subDays(random_int(0, 180))->toDateString()
+                : null;
+            $certificateNo = $status === 'approved'
+                ? sprintf('CERT-%s-%04d', now()->format('Y'), $sequence++)
+                : null;
 
             Certificate::factory()->state([
                 'student_id' => $student->id,
-                'certificate_no' => sprintf('CERT-%s-%04d', now()->format('Y'), $sequence++),
+                'certificate_no' => $certificateNo,
                 'certificate_type' => $type,
                 'class_id' => $student->class_id,
                 'academic_year_id' => $student->academic_year_id ?? $activeYear?->id,
-                'issue_date' => now()->subDays(random_int(0, 180))->toDateString(),
+                'issue_date' => $issueDate,
                 'reason' => $type === 'bonafide'
                     ? 'Bonafide certificate required for scholarship process.'
                     : 'Leaving certificate required for transfer to another school.',

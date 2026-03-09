@@ -10,6 +10,7 @@
     @php
         $activeYearId = old('academic_year_id', $selectedAcademicYearId ?? '');
         $selectedYearName = $selectedYearName ?? '';
+        $todayDate = now()->toDateString();
     @endphp
     <div class="container-fluid py-4 hw-page">
         <div class="card hw-card">
@@ -82,7 +83,8 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Due Date</label>
-                                <input type="date" name="due_date" class="form-control" value="{{ old('due_date') }}"
+                                <input type="date" name="due_date" class="form-control"
+                                    min="{{ $todayDate }}" value="{{ old('due_date') }}"
                                     required>
                             </div>
                             <div class="col-md-12">

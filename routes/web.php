@@ -59,7 +59,16 @@ Route::middleware(['auth.session'])->prefix('admin')->group(function () {
 
     // Dashboard
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('admin.dashboard');
-    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::post('/settings/promotion/run', [AcademicYearController::class, 'runPromotionFromSettings'])
+            ->middleware(['permission:academic_year_manage'])
+            ->name('settings.promotion.run');
+        Route::get('/settings/promotion/status', [AcademicYearController::class, 'promotionStatus'])
+            ->middleware(['permission:academic_year_manage'])
+            ->name('settings.promotion.status');
+        Route::get('/settings/promotion/report/print', [AcademicYearController::class, 'promotionReportPrint'])
+            ->middleware(['permission:academic_year_manage'])
+            ->name('settings.promotion.report.print');
 
 // Academic Year CRUD (uses resource routes)
     Route::middleware(['permission:academic_year_manage'])->group(function () {
@@ -249,6 +258,7 @@ Route::middleware(['auth.session'])->prefix('admin')->group(function () {
     Route::middleware(['permission:exam_type'])->group(function () {
         Route::get('/exams/type', [ExamController::class, 'create'])->name('exams.type');
         Route::get('/exams/create', [ExamController::class, 'create'])->name('exams.createexam');
+        Route::get('/exams/available-rooms', [ExamController::class, 'getAvailableRooms'])->name('exams.available_rooms');
         Route::post('/exams/store', [ExamController::class, 'store'])->name('exams.store');
         Route::post('/exams/type', [ExamController::class, 'store'])->name('exams.type.store');
         Route::get('/exams/data', [ExamController::class, 'index'])->name('exams.data');

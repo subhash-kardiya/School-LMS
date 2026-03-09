@@ -3,9 +3,9 @@
     <div class="col-md-3 col-6">
         <div class="card text-center shadow-sm attm-summary-card attm-summary-card--days">
             <div class="card-body attm-summary-body">
-                <div class="attm-summary-icon"><i class="fas fa-calendar-alt"></i></div>
-                <h6 class="text-muted">Total Days</h6>
-                <h4 class="fw-bold attm-summary-value">{{ $daysInMonth }}</h4>
+                <div class="attm-summary-icon"><i class="fas fa-users"></i></div>
+                <h6 class="text-muted">Total Students</h6>
+                <h4 class="fw-bold attm-summary-value">{{ $totalStudents ?? 0 }}</h4>
             </div>
         </div>
     </div>

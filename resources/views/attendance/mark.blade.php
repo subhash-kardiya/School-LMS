@@ -11,9 +11,11 @@
         $attendanceGridRoute = session('role') === 'teacher' ? 'teacher.attendance.grid' : 'attendance.grid';
         $attendanceUpdateCellRoute =
             session('role') === 'teacher' ? 'teacher.attendance.update.cell' : 'attendance.update.cell';
+        $attendanceBulkSaveRoute = session('role') === 'teacher' ? 'teacher.attendance.mark.save' : 'attendance.mark.save';
     @endphp
     <div class="container-fluid py-4 attendance-monthly-wrap att-view--teacher att-view--mark"
-        data-grid-url="{{ route($attendanceGridRoute) }}" data-update-url="{{ route($attendanceUpdateCellRoute) }}">
+        data-grid-url="{{ route($attendanceGridRoute) }}"
+        data-save-url="{{ route($attendanceBulkSaveRoute) }}">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
             <div>
                 <h4 class="mb-1">Add Attendance</h4>
@@ -31,7 +33,9 @@
         <div id="attm-summary">
             @include('attendance.partials.monthly-summary', [
                 'daysInMonth' => count($monthlyData['days']),
-                'counts' => $monthlyData['counts'],
+                'totalStudents' => $students->count(),
+                'holidayCount' => collect($monthlyData['days'] ?? [])->where('isWeekend', true)->count(),
+                'counts' => $dailyCounts ?? $monthlyData['counts'],
                 'percent' => $percent,
             ])
         </div>
@@ -78,6 +82,10 @@
                 </select>
             </div>
 
+            <div class="col-md-2">
+                <label class="form-label mb-1">&nbsp;</label>
+                <button type="button" class="btn btn-primary w-100" id="attm-save" disabled>Save</button>
+            </div>
 
 
             <input type="hidden" id="attm-year" value="{{ $year }}">
@@ -114,7 +122,7 @@
             if (!wrapper) return;
 
             const gridUrl = wrapper.getAttribute('data-grid-url');
-            const updateUrl = wrapper.getAttribute('data-update-url');
+            const saveUrl = wrapper.getAttribute('data-save-url');
             const gridEl = document.getElementById('attm-grid');
             const summaryEl = document.getElementById('attm-summary');
             const popover = document.getElementById('attm-popover');
@@ -123,9 +131,11 @@
             const sectionSelect = document.getElementById('attm-section');
             const monthSelect = document.getElementById('attm-month');
             const yearSelect = document.getElementById('attm-year');
+            const saveBtn = document.getElementById('attm-save');
             const searchBtn = document.getElementById('attm-search');
             const filterError = document.getElementById('attm-filter-error');
             const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            let pendingChanges = {};
 
             const iconMap = {
                 present: '<span class="attm-icon present">&#10003;</span>',
@@ -141,6 +151,22 @@
                 if (!toast) return;
                 toast.classList.add('show');
                 setTimeout(() => toast.classList.remove('show'), 1800);
+            };
+
+            const showErrorToast = (message) => {
+                const msg = message || 'Unable to save attendance. Please try again.';
+                if (window.AppToast && typeof window.AppToast.show === 'function') {
+                    window.AppToast.show(msg, 'error', 4500);
+                    return;
+                }
+                alert(msg);
+            };
+
+            const updateSaveButton = () => {
+                if (!saveBtn) return;
+                const hasPending = Object.keys(pendingChanges).length > 0;
+                saveBtn.disabled = !hasPending || !classSelect?.value || !sectionSelect?.value;
+                saveBtn.textContent = hasPending ? `Save (${Object.keys(pendingChanges).length})` : 'Save';
             };
 
             const setLoading = () => {
@@ -185,6 +211,8 @@
                     .then(data => {
                         if (summaryEl && data.summary) summaryEl.innerHTML = data.summary;
                         if (gridEl && data.html) gridEl.innerHTML = data.html;
+                        pendingChanges = {};
+                        updateSaveButton();
                     })
                     .catch(() => {
                         if (gridEl) gridEl.innerHTML =
@@ -252,46 +280,75 @@
                 const label = popover.dataset.label || '';
                 if (!studentId || !date || !status) return;
 
+                const cell = document.querySelector(
+                    `.attm-cell[data-student-id="${studentId}"][data-date="${date}"]`);
+                if (cell) {
+                    cell.dataset.status = status;
+                    cell.dataset.tooltip =
+                        `${status.charAt(0).toUpperCase() + status.slice(1)} on ${label}`;
+                    cell.innerHTML = iconMap[status] || iconMap.empty;
+                }
+                pendingChanges[String(studentId)] = status;
+                updateSaveButton();
+                hidePopover();
+            });
+
+            saveBtn?.addEventListener('click', () => {
+                if (!saveUrl) return;
+                if (!classSelect?.value || !sectionSelect?.value) {
+                    showErrorToast('Please select both Class and Section.');
+                    return;
+                }
+                const ids = Object.keys(pendingChanges);
+                if (!ids.length) return;
+
+                const firstDateCell = document.querySelector('.attm-cell-editable[data-date]');
+                const attendanceDate = firstDateCell?.getAttribute('data-date') || '';
+                if (!attendanceDate) {
+                    showErrorToast('No editable date found for saving attendance.');
+                    return;
+                }
+
                 const payload = new URLSearchParams({
-                    student_id: studentId,
-                    date: date,
-                    status: status,
                     _token: csrf,
+                    class_id: classSelect.value,
+                    section_id: sectionSelect.value,
+                    date: attendanceDate,
+                });
+                ids.forEach((studentId) => {
+                    payload.append(`attendance[${studentId}]`, pendingChanges[studentId]);
                 });
 
-                fetch(updateUrl, {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Saving...';
+
+                fetch(saveUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
                             'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
                         },
                         body: payload.toString(),
                     })
-                    .then(async response => {
-                        if (!response.ok) {
-                            throw new Error('Request failed');
-                        }
-                        return response.json();
+                    .then(async (response) => {
+                        if (response.ok) return;
+                        let message = 'Unable to save attendance. Please try again.';
+                        try {
+                            const data = await response.json();
+                            message = data?.message || message;
+                        } catch (_) {}
+                        throw new Error(message);
                     })
                     .then(() => {
-                        const cell = document.querySelector(
-                            `.attm-cell[data-student-id="${studentId}"][data-date="${date}"]`);
-                        if (cell) {
-                            cell.dataset.status = status;
-                            cell.dataset.tooltip =
-                                `${status.charAt(0).toUpperCase() + status.slice(1)} on ${label}`;
-                            cell.innerHTML = iconMap[status] || iconMap.empty;
-                        }
                         showToast();
-                        hidePopover();
+                        pendingChanges = {};
+                        updateSaveButton();
                         loadGrid();
                     })
-                    .catch(() => {
-                        if (window.AppToast && typeof window.AppToast.show === 'function') {
-                            window.AppToast.show('Unable to save attendance. Please try again.', 'error',
-                                4000);
-                        }
-                        hidePopover();
+                    .catch((error) => {
+                        showErrorToast(error?.message);
+                        updateSaveButton();
                     });
             });
 
@@ -304,6 +361,7 @@
             yearSelect?.addEventListener?.('change', loadGrid);
             searchBtn?.addEventListener('click', loadGrid);
             filterSections(true);
+            updateSaveButton();
             if (classSelect?.value && sectionSelect?.value) {
                 loadGrid();
             }

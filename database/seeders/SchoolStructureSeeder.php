@@ -21,6 +21,15 @@ class SchoolStructureSeeder extends Seeder
 {
     public function run(): void
     {
+        // Keep student strength and capacities in sync.
+        $studentsPerSection = 50;
+        $sectionsPerClass = 2; // Two sections (A, B) per class
+        $studentsPerClass = $studentsPerSection * $sectionsPerClass;
+        $roomCapacity = $studentsPerSection;
+        $studentFirstNames = ['Aarav', 'Vivaan', 'Aditya', 'Krishna', 'Arjun', 'Rohan', 'Rahul', 'Kunal', 'Saanvi', 'Ananya', 'Kavya', 'Ishita', 'Neha', 'Riya', 'Diya', 'Pooja'];
+        $parentFirstNames = ['Ramesh', 'Suresh', 'Mahesh', 'Rajesh', 'Mukesh', 'Sunita', 'Kiran', 'Anita', 'Rekha', 'Poonam', 'Meena', 'Vijay', 'Ajay', 'Deepak'];
+        $lastNames = ['Patel', 'Sharma', 'Verma', 'Singh', 'Joshi', 'Mehta', 'Yadav', 'Gupta', 'Nair', 'Iyer'];
+
         $subjectMapByStandard = [
             1 => ['Gujarati', 'English', 'Mathematics', 'EVS', 'Drawing'],
             2 => ['Gujarati', 'English', 'Mathematics', 'EVS', 'Computer'],
@@ -61,16 +70,16 @@ class SchoolStructureSeeder extends Seeder
             ->count(2)
             ->sequence(
                 [
-                    'name' => '2025-2026',
-                    'start_date' => '2025-06-01',
-                    'end_date' => '2026-05-31',
+                    'name' => '2024-2025',
+                    'start_date' => '2024-06-01',
+                    'end_date' => '2025-05-31',
                     'is_active' => 0,
                     'is_locked' => 0,
                 ],
                 [
-                    'name' => '2026-2027',
-                    'start_date' => '2026-06-01',
-                    'end_date' => '2027-05-31',
+                    'name' => '2025-2026',
+                    'start_date' => '2025-06-01',
+                    'end_date' => '2026-05-31',
                     'is_active' => 1,
                     'is_locked' => 0,
                 ]
@@ -93,8 +102,8 @@ class SchoolStructureSeeder extends Seeder
         $rooms = Room::factory()
             ->count(30)
             ->sequence(fn($seq) => [
-                'name' => 'Room-' . ($seq->index + 1),
-                'capacity' => 20,
+                'name' => (string) (101 + $seq->index),
+                'capacity' => $roomCapacity,
                 'status' => 1,
             ])
             ->create();
@@ -116,12 +125,19 @@ class SchoolStructureSeeder extends Seeder
 
             // 4) Sections per class = A,B
             $sections = Section::factory()
-                ->count(2)
+                ->count($sectionsPerClass)
                 ->sequence(
-                    ['name' => 'A', 'class_id' => $class->id, 'capacity' => 15, 'status' => 1],
-                    ['name' => 'B', 'class_id' => $class->id, 'capacity' => 15, 'status' => 1]
+                    ['name' => 'A', 'class_id' => $class->id, 'capacity' => $studentsPerSection, 'status' => 1],
+                    ['name' => 'B', 'class_id' => $class->id, 'capacity' => $studentsPerSection, 'status' => 1]
                 )
                 ->create();
+
+            // Keep one fixed room per class-section (all subjects in that section use the same room).
+            $sectionRoomById = [];
+            foreach ($sections as $sectionIndex => $section) {
+                $roomOffset = (($classIndex * $sections->count()) + $sectionIndex) % $rooms->count();
+                $sectionRoomById[$section->id] = $rooms[$roomOffset]->id;
+            }
 
             // 5) Subjects per class = 5
             $subjects = Subject::factory()
@@ -131,16 +147,18 @@ class SchoolStructureSeeder extends Seeder
                     'subject_code' => 'STD' . str_pad((string) $standardNo, 2, '0', STR_PAD_LEFT) . '-SUB' . ($seq->index + 1),
                     'class_id' => $class->id,
                     'section_id' => null,
+                    'academic_year_id' => $activeYear->id,
                     'status' => 1,
                 ])
                 ->create();
 
             // 6) Students full + 7) one parent per student
-            foreach ($sections as $section) {
-                for ($st = 1; $st <= 15; $st++) {
-                    $counter = (($class->id - 1) * 30) + (($section->name === 'A' ? 0 : 15) + $st);
-                    $studentName = fake('en_IN')->name();
-                    $parentName = fake('en_IN')->name();
+            foreach ($sections as $sectionIndex => $section) {
+                for ($st = 1; $st <= $studentsPerSection; $st++) {
+                    $counter = (($class->id - 1) * $studentsPerClass) + ($sectionIndex * $studentsPerSection) + $st;
+                    $rollNoWithinClass = ($sectionIndex * $studentsPerSection) + $st;
+                    $studentName = $studentFirstNames[$counter % count($studentFirstNames)] . ' ' . $lastNames[$counter % count($lastNames)];
+                    $parentName = $parentFirstNames[$counter % count($parentFirstNames)] . ' ' . $lastNames[($counter + 3) % count($lastNames)];
                     $studentUsername = 'student' . $counter;
                     $parentUsername = 'parent' . $counter;
 
@@ -161,7 +179,7 @@ class SchoolStructureSeeder extends Seeder
                         'section_id' => $section->id,
                         'academic_year_id' => $activeYear->id,
                         'parent_id' => $parent->id,
-                        'roll_no' => str_pad((string) $st, 2, '0', STR_PAD_LEFT),
+                        'roll_no' => str_pad((string) $rollNoWithinClass, 2, '0', STR_PAD_LEFT),
                         'status' => 1,
                     ])->create();
                 }
@@ -169,24 +187,23 @@ class SchoolStructureSeeder extends Seeder
 
             // 8) Teacher mapping auto
             $mapIndex = 0;
-            $subjectTeacherPool = $teachers->shuffle()->values();
+            $teacherPool = $teachers->values();
             $subjectTeacherById = [];
             foreach ($subjects as $subject) {
-                // Keep teacher different subject-wise inside the class.
-                $subjectTeacherById[$subject->id] = $subjectTeacherPool[$mapIndex % $subjectTeacherPool->count()]->id;
+                // Deterministic rotation so all teachers (including teacher1) get mappings across classes.
+                $teacherOffset = (($classIndex * $subjects->count()) + $mapIndex) % $teacherPool->count();
+                $subjectTeacherById[$subject->id] = $teacherPool[$teacherOffset]->id;
                 $mapIndex++;
             }
 
-            $mapIndex = 0;
             foreach ($subjects as $subject) {
                 foreach ($sections as $section) {
                     TeacherMapping::factory()->state([
                         'teacher_id' => $subjectTeacherById[$subject->id],
                         'subject_id' => $subject->id,
                         'section_id' => $section->id,
-                        'room_id' => $rooms[$mapIndex % $rooms->count()]->id,
+                        'room_id' => $sectionRoomById[$section->id],
                     ])->create();
-                    $mapIndex++;
                 }
             }
 

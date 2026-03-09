@@ -75,7 +75,8 @@
                             <div class="text-muted small">Record initialized on {{ $class->created_at->format('M d, Y') }}
                             </div>
                             <form action="{{ route('classes.destroy', $class->id) }}" method="POST"
-                                onsubmit="return confirm('Permanently remove this class record?')">
+                                class="js-confirm-form" data-confirm-title="Delete Class"
+                                data-confirm-message="Permanently remove this class record?">
                                 @csrf
 
                             </form>

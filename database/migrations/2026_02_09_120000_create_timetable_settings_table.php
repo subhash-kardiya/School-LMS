@@ -10,7 +10,6 @@ return new class extends Migration
     {
         Schema::create('timetable_settings', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('academic_year_id')->constrained('academic_years')->cascadeOnDelete();
             $table->foreignId('class_id')->constrained('classes')->cascadeOnDelete();
             $table->foreignId('section_id')->constrained('sections')->cascadeOnDelete();
             $table->json('days')->nullable();
@@ -18,7 +17,7 @@ return new class extends Migration
             $table->string('status')->default('draft');
             $table->timestamps();
 
-            $table->unique(['academic_year_id', 'class_id', 'section_id'], 'timetable_settings_unique');
+            $table->unique(['class_id', 'section_id'], 'timetable_settings_unique');
         });
     }
 

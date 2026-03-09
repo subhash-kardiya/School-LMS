@@ -86,19 +86,22 @@
         @else
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <h5 class="mb-0">Homework Management</h5>
-                @if ($isTeacher)
+                @can('homework_create')
+                    {{-- @if ($isTeacher) --}}
                     <a href="{{ route('teacher.homework.create') }}" class="btn btn-primary">Create Homework</a>
-                @endif
+                    {{-- @endif --}}
+                @endcan
             </div>
 
-            <form method="GET" class="hw-toolbar p-3 mb-3">
+            <form method="GET" class="hw-toolbar p-3 mb-3" autocomplete="off">
                 <div class="row g-2 justify-content-end">
                     <div class="col-md-3 col-lg-3">
                         <input type="text" name="q" value="{{ request('q') }}" class="form-control"
                             placeholder="Search by title">
                     </div>
                     <div class="col-md-2 col-lg-2">
-                        <select name="class_id" id="homework-class-filter" class="form-select">
+                        <select name="class_id" id="homework-class-filter" class="form-select" autocomplete="off"
+                            data-static-options="1">
                             <option value="">All Classes</option>
                             @foreach ($classes ?? [] as $class)
                                 <option value="{{ $class->id }}"
@@ -108,11 +111,10 @@
                         </select>
                     </div>
                     <div class="col-md-2 col-lg-2">
-                        <select name="section_id" id="homework-section-filter" class="form-select">
-                            <option value="">Select Class First</option>
+                        <select name="section_id" id="homework-section-filter" class="form-select" autocomplete="off">
+                            <option value="">All Sections</option>
                             @foreach ($sections ?? [] as $section)
-                                <option value="{{ $section->id }}"
-                                    data-class-id="{{ $section->class_id }}"
+                                <option value="{{ $section->id }}" data-class-id="{{ $section->class_id }}"
                                     {{ (string) request('section_id') === (string) $section->id ? 'selected' : '' }}>
                                     {{ $section->name }}</option>
                             @endforeach
@@ -187,9 +189,10 @@
                                                             class="btn btn-sm btn-warning">{{ $hw->status ? 'Close' : 'Activate' }}</button>
                                                     </form>
                                                 @endif
-                                                @if (($isAdmin && (!isset($hw->can_delete) || $hw->can_delete)))
+                                                @if ($isAdmin && (!isset($hw->can_delete) || $hw->can_delete))
                                                     <form action="{{ route($deleteRoute, $hw->id) }}" method="POST"
-                                                        class="d-inline" onsubmit="return confirm('Delete homework?')">
+                                                        class="d-inline js-confirm-form" data-confirm-title="Delete Homework"
+                                                        data-confirm-message="Delete homework?">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn btn-sm btn-danger">Delete</button>
@@ -219,6 +222,11 @@
             if (filterForm) {
                 const classSelect = filterForm.querySelector('select[name="class_id"]');
                 const sectionSelect = filterForm.querySelector('select[name="section_id"]');
+                const url = new URL(window.location.href);
+                const classParamValue = (url.searchParams.get('class_id') || '').trim();
+                const sectionParamValue = (url.searchParams.get('section_id') || '').trim();
+                const hasClassValue = classParamValue !== '';
+                const hasSectionValue = sectionParamValue !== '';
                 const syncSectionsByClass = function() {
                     if (!classSelect || !sectionSelect) return;
 
@@ -231,7 +239,7 @@
                     Array.from(sectionSelect.options).forEach(function(option, index) {
                         if (index === 0) return;
                         const optionClassId = option.getAttribute('data-class-id') || '';
-                        const show = selectedClassId && optionClassId === selectedClassId;
+                        const show = !selectedClassId || optionClassId === selectedClassId;
                         option.hidden = !show;
                         if (show && option.value === sectionSelect.value) {
                             selectedVisible = true;
@@ -243,12 +251,30 @@
                     }
                 };
 
+                if (classSelect && sectionSelect) {
+                    // On clean/empty-filter load, always keep defaults at All/All.
+                    if (!hasClassValue && !hasSectionValue) {
+                        classSelect.value = '';
+                        sectionSelect.value = '';
+                    }
+
+                    // If section is present without class, clear invalid stale state.
+                    if (!hasClassValue) {
+                        classSelect.value = '';
+                    }
+                    if (!classSelect.value && (sectionSelect.value || hasSectionValue)) {
+                        sectionSelect.value = '';
+                    }
+                }
+
                 syncSectionsByClass();
 
                 const selects = filterForm.querySelectorAll('select[name="class_id"], select[name="section_id"]');
                 selects.forEach(function(select) {
                     select.addEventListener('change', function() {
                         if (select.name === 'class_id') {
+                            // Always reset section to "All Sections" when class changes.
+                            sectionSelect.value = '';
                             syncSectionsByClass();
                         }
                         filterForm.submit();

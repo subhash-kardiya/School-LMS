@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Education">
+  <rect width="64" height="64" rx="12" fill="#ffffff"/>
+  <path d="M8 24L32 12L56 24L32 36L8 24Z" fill="#1d4ed8"/>
+  <path d="M16 30V40C16 46 24 50 32 50C40 50 48 46 48 40V30L32 38L16 30Z" fill="#60a5fa"/>
+  <circle cx="53" cy="33" r="3" fill="#1d4ed8"/>
+</svg>

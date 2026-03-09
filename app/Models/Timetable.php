@@ -14,7 +14,6 @@ class Timetable extends Model
         'section_id',
         'subject_id',
         'teacher_id',
-        'academic_year_id',
         'day_of_week',
         'start_time',
         'end_time',
@@ -43,8 +42,4 @@ class Timetable extends Model
         return $this->belongsTo(Teacher::class, 'teacher_id');
     }
 
-    public function academicYear()
-    {
-        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
-    }
 }

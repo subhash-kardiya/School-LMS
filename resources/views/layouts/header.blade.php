@@ -47,6 +47,17 @@
             'url' => route('parent.timetable'),
         ];
     }
+    $parentChildrenForSwitch = collect();
+    $selectedParentChildId = (int) session('selected_parent_child_id', 0);
+    if ($role === 'parent' && isset($authUser) && method_exists($authUser, 'students')) {
+        $parentChildrenForSwitch = $authUser->students()->where('status', 1)->orderBy('student_name')->get(['id', 'student_name']);
+        if ($selectedParentChildId <= 0 || $parentChildrenForSwitch->firstWhere('id', $selectedParentChildId) === null) {
+            $selectedParentChildId = (int) ($parentChildrenForSwitch->first()->id ?? 0);
+            if ($selectedParentChildId > 0) {
+                session(['selected_parent_child_id' => $selectedParentChildId]);
+            }
+        }
+    }
     $hideGlobalContextFilters = request()->routeIs('homework.*', 'student.homework.list', 'parent.homework.list');
     $showGlobalContextFilters = trim($__env->yieldContent('show_global_context_filters')) === '1';
     $hour = now()->hour;
@@ -109,6 +120,26 @@
         </div>
 
         <div class="modern-header-right">
+            @if ($role === 'parent' && $parentChildrenForSwitch->isNotEmpty())
+                <form method="POST" action="{{ route('context.filters.set') }}" class="d-flex align-items-center gap-2">
+                    @csrf
+                    <input type="hidden" name="academic_year_id" value="{{ $selectedAcademicYearId ?? '' }}">
+                    <input type="hidden" name="class_id" value="{{ $selectedClassId ?? '' }}">
+                    <input type="hidden" name="section_id" value="{{ $selectedSectionId ?? '' }}">
+                    <label for="globalParentChildSelect" class="small text-muted mb-0">Child</label>
+                    <select name="selected_parent_child_id" id="globalParentChildSelect" class="form-select form-select-sm"
+                        style="min-width: 260px; width: 260px;"
+                        onchange="this.form.submit()">
+                        @foreach ($parentChildrenForSwitch as $childOption)
+                            <option value="{{ $childOption->id }}"
+                                {{ (int) $selectedParentChildId === (int) $childOption->id ? 'selected' : '' }}>
+                                {{ $childOption->student_name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
+
             <div class="modern-date-pill bg-white text-dark">
                 <i class="far fa-calendar-alt"></i>
                 <span>{{ now()->format('d M Y') }}</span>

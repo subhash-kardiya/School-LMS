@@ -41,7 +41,7 @@
                             @csrf
 
                             <div class="row g-4 mb-4">
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="name" class="form-label fw-semibold">Section Name</label>
                                     <input type="text" class="form-control shadow-sm @error('name') is-invalid @enderror"
                                         name="name" value="{{ old('name') }}" placeholder="e.g. Section A">
@@ -50,7 +50,7 @@
                                     @enderror
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="class_id" class="form-label fw-semibold">Assigned Class</label>
                                     <select name="class_id"
                                         class="form-select shadow-sm @error('class_id') is-invalid @enderror">
@@ -67,7 +67,7 @@
                                     @enderror
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="capacity" class="form-label fw-semibold">Capacity</label>
                                     <input type="number"
                                         class="form-control shadow-sm @error('capacity') is-invalid @enderror"
@@ -77,12 +77,14 @@
                                     @enderror
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label for="status" class="form-label fw-semibold">Status</label>
                                     <select name="status"
                                         class="form-select shadow-sm @error('status') is-invalid @enderror">
-                                        <option value="1" {{ old('status', '1') == '1' ? 'selected' : '' }}>Active</option>
-                                        <option value="0" {{ old('status') == '0' ? 'selected' : '' }}>Inactive</option>
+                                        <option value="1" {{ old('status', '1') == '1' ? 'selected' : '' }}>Active
+                                        </option>
+                                        <option value="0" {{ old('status') == '0' ? 'selected' : '' }}>Inactive
+                                        </option>
                                     </select>
                                     @error('status')
                                         <small class="text-danger">{{ $message }}</small>

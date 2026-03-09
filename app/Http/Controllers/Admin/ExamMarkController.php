@@ -60,11 +60,6 @@ class ExamMarkController extends Controller
         if ($this->isTeacherContext() && $authId) {
             $mappings = TeacherMapping::with(['section.class', 'subject'])
                 ->where('teacher_id', $authId)
-                ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                    $q->whereHas('section.class', function ($sub) use ($activeAcademicYearId) {
-                        $sub->where('academic_year_id', $activeAcademicYearId);
-                    });
-                })
                 ->get();
 
             $allowedClassIds = $mappings->pluck('section.class_id')
@@ -84,9 +79,6 @@ class ExamMarkController extends Controller
                 $q->whereIn('sections.id', $allowedSectionIds);
             }])
                 ->whereIn('id', $allowedClassIds)
-                ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                    $q->where('academic_year_id', $activeAcademicYearId);
-                })
                 ->get();
 
             $sections = Section::whereIn('id', $allowedSectionIds)->get();
@@ -94,9 +86,6 @@ class ExamMarkController extends Controller
 
             $examsQuery = Exam::with(['academicYear', 'class'])
                 ->where('status', 1)
-                ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                    $q->where('academic_year_id', $activeAcademicYearId);
-                })
                 ->orderBy('name');
             if ($mappings->isEmpty()) {
                 $exams = collect();
@@ -107,7 +96,10 @@ class ExamMarkController extends Controller
                             $q->orWhere(function ($subQuery) use ($mapping) {
                                 $normalizedSubject = strtolower(trim((string) $mapping->subject->name));
                                 $subQuery->where('class_id', $mapping->section->class_id)
-                                    ->whereRaw('LOWER(TRIM(subject_name)) = ?', [$normalizedSubject])
+                                    ->where(function ($subjectQuery) use ($normalizedSubject) {
+                                        $subjectQuery->whereRaw('LOWER(TRIM(subject_name)) = ?', [$normalizedSubject])
+                                            ->orWhereRaw('LOWER(TRIM(subject_name)) = ?', ['all subjects']);
+                                    })
                                     ->where(function ($s) use ($mapping) {
                                         $s->where('section_id', $mapping->section_id)
                                             ->orWhereNull('section_id');
@@ -133,17 +125,11 @@ class ExamMarkController extends Controller
                 ->values();
         } else {
             $classes = Classes::with('sections')
-                ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                    $q->where('academic_year_id', $activeAcademicYearId);
-                })
                 ->get();
             $sections = Section::all();
             $subjects = Subject::orderBy('name')->get();
             $exams = Exam::with(['academicYear', 'class'])
                 ->where('status', 1)
-                ->when($activeAcademicYearId, function ($q) use ($activeAcademicYearId) {
-                    $q->where('academic_year_id', $activeAcademicYearId);
-                })
                 ->orderBy('name')
                 ->get();
             $sectionSubjects = TeacherMapping::with(['section:id,class_id', 'subject:id'])
@@ -221,7 +207,10 @@ class ExamMarkController extends Controller
 
         if ((int) $exam->class_id !== (int) $request->class_id
             || (int) $exam->academic_year_id !== (int) $request->academic_year_id
-            || strtolower(trim((string) $exam->subject_name)) !== strtolower(trim((string) $subject->name))
+            || (
+                strtolower(trim((string) $exam->subject_name)) !== 'all subjects'
+                && strtolower(trim((string) $exam->subject_name)) !== strtolower(trim((string) $subject->name))
+            )
             || (!is_null($exam->section_id) && (int) $exam->section_id !== (int) $request->section_id)
         ) {
             return response()->json([
@@ -304,7 +293,10 @@ class ExamMarkController extends Controller
             $subject = Subject::findOrFail($data['subject_id']);
             if ((int) $exam->class_id !== (int) $data['class_id']
                 || (int) $exam->academic_year_id !== (int) $data['academic_year_id']
-                || strtolower(trim((string) $exam->subject_name)) !== strtolower(trim((string) $subject->name))
+                || (
+                    strtolower(trim((string) $exam->subject_name)) !== 'all subjects'
+                    && strtolower(trim((string) $exam->subject_name)) !== strtolower(trim((string) $subject->name))
+                )
                 || (!is_null($exam->section_id) && (int) $exam->section_id !== (int) $data['section_id'])
             ) {
                 return response()->json([

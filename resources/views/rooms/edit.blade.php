@@ -29,8 +29,18 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Capacity</label>
-                            <input type="number" name="capacity" class="form-control @error('capacity') is-invalid @enderror"
-                                value="{{ old('capacity', $room->capacity) }}" min="1" placeholder="e.g. 40">
+                            @php($selectedCapacity = (int) old('capacity', $room->capacity))
+                            <select name="capacity" class="form-select @error('capacity') is-invalid @enderror">
+                                <option value="">Select Capacity</option>
+                                @for ($i = 1; $i <= 20; $i++)
+                                    <option value="{{ $i }}" {{ $selectedCapacity === $i ? 'selected' : '' }}>
+                                        {{ $i }}
+                                    </option>
+                                @endfor
+                                @if ($selectedCapacity > 20)
+                                    <option value="{{ $selectedCapacity }}" selected>{{ $selectedCapacity }}</option>
+                                @endif
+                            </select>
                             @error('capacity')
                                 <span class="text-danger d-block">{{ $message }}</span>
                             @enderror

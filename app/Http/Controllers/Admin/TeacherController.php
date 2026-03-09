@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Teacher;
+use App\Models\TeacherMapping;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class TeacherController extends Controller
@@ -14,7 +16,13 @@ class TeacherController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = Teacher::latest();
+            $query = Teacher::query()
+                ->addSelect([
+                    'teacher_mappings_count' => TeacherMapping::query()
+                        ->selectRaw('COUNT(*)')
+                        ->whereColumn('teacher_id', 'teachers.id'),
+                ])
+                ->latest();
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
@@ -64,26 +72,34 @@ class TeacherController extends Controller
 
                     if ($user && $user->hasPermission('teacher_view')) {
                         $actions .= '
-                        <a href="' . route('teachers.show', $row->id) . '" class="btn btn-sm btn-light" title="View">
+                        <a href="' . route('teachers.show', $row->id) . '" class="btn-action btn-view-soft" title="View">
                             <i class="fas fa-eye"></i>
                         </a>';
                     }
 
                     if ($user && $user->hasPermission('teacher_edit')) {
                         $actions .= '
-                        <a href="' . route('teachers.edit', $row->id) . '" class="btn btn-sm btn-light" title="Edit">
+                        <a href="' . route('teachers.edit', $row->id) . '" class="btn-action btn-edit-soft" title="Edit">
                             <i class="fas fa-pen"></i>
                         </a>';
                     }
 
                     if ($user && $user->hasPermission('teacher_delete')) {
-                        $actions .= '
-                        <form action="' . route('teachers.destroy', $row->id) . '" method="POST" onsubmit="return confirm(\'Delete this faculty?\')" style="display:inline">
-                            ' . csrf_field() . method_field('DELETE') . '
-                            <button type="submit" class="btn btn-sm btn-light text-danger">
+                        $hasMapping = (int) ($row->teacher_mappings_count ?? 0) > 0;
+                        if ($hasMapping) {
+                            $actions .= '
+                            <button type="button" class="btn-action btn-delete-soft js-warning-toast" title="Cannot delete: mapping exists" data-warning-message="Cannot delete this teacher because class mapping already exists. Please remove mapping first." style="opacity:.6;cursor:not-allowed;">
                                 <i class="fas fa-trash"></i>
-                            </button>
-                        </form>';
+                            </button>';
+                        } else {
+                            $actions .= '
+                            <form action="' . route('teachers.destroy', $row->id) . '" method="POST" class="js-confirm-form" data-confirm-title="Delete Faculty" data-confirm-message="Delete this faculty?" style="display:inline">
+                                ' . csrf_field() . method_field('DELETE') . '
+                                <button type="submit" class="btn-action btn-delete-soft" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>';
+                        }
                     }
 
                     $actions .= '</div>';
@@ -227,6 +243,15 @@ class TeacherController extends Controller
 
         $data = $request->all();
 
+        if ((int) ($data['status'] ?? 1) === 0 && (int) $teacher->status !== 0) {
+            $mappingCount = (int) TeacherMapping::query()->where('teacher_id', $teacher->id)->count();
+            if ($mappingCount > 0) {
+                throw ValidationException::withMessages([
+                    'status' => "Teacher cannot be set inactive because {$mappingCount} class mapping(s) exist. Please remove mapping first.",
+                ]);
+            }
+        }
+
         if ($request->password) {
             $data['password'] = Hash::make($request->password);
         } else {
@@ -263,7 +288,14 @@ class TeacherController extends Controller
         if (!$user || !$user->hasPermission('teacher_delete')) {
             abort(403, 'Unauthorized access');
         }
-        Teacher::findOrFail($id)->delete();
+
+        $teacher = Teacher::findOrFail($id);
+        $mappingCount = TeacherMapping::where('teacher_id', $teacher->id)->count();
+        if ($mappingCount > 0) {
+            return back()->with('warning', "Cannot delete this teacher because {$mappingCount} mapping(s) exist. Please remove mapping first.");
+        }
+
+        $teacher->delete();
         return back()->with('success', 'Teacher Deleted');
     }
 

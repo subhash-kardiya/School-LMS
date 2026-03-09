@@ -23,6 +23,11 @@
                 {{ session('error') }}
             </div>
         @endif
+        @if (session('warning'))
+            <div class="alert alert-warning border-0 shadow-sm mb-3">
+                {{ session('warning') }}
+            </div>
+        @endif
 
         <div class="card">
             <div class="card-header">
@@ -68,6 +73,8 @@
             var table = $('#classes-table').DataTable({
                 processing: true,
                 serverSide: true,
+                pageLength: 20,
+                lengthMenu: [20, 50, 100],
                 dom: '<"d-flex justify-content-between align-items-center p-2 border-bottom"l f>rt<"d-flex justify-content-between align-items-center p-2"i p>',
                 ajax: {
                     url: "{{ route('classes.index') }}",

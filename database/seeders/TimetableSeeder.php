@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\TeacherMapping;
 use App\Models\Timetable;
@@ -19,12 +18,7 @@ class TimetableSeeder extends Seeder
         DB::table('timetable_settings')->truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
-        $activeYear = AcademicYear::where('is_active', 1)->first();
-        if (!$activeYear) {
-            return;
-        }
-
-        $classes = Classes::where('academic_year_id', $activeYear->id)
+        $classes = Classes::query()
             ->with('sections')
             ->orderBy('id')
             ->get();
@@ -44,7 +38,7 @@ class TimetableSeeder extends Seeder
         foreach ($classes as $class) {
             foreach ($class->sections as $section) {
                 TimetableSetting::updateOrCreate(
-                    ['academic_year_id' => $activeYear->id, 'class_id' => $class->id, 'section_id' => $section->id],
+                    ['class_id' => $class->id, 'section_id' => $section->id],
                     [
                         'days' => $days,
                         'slots' => $slots,
@@ -105,7 +99,6 @@ class TimetableSeeder extends Seeder
                             'section_id' => $section->id,
                             'subject_id' => $mapping->subject_id,
                             'teacher_id' => $mapping->teacher_id,
-                            'academic_year_id' => $activeYear->id,
                             'day_of_week' => $day,
                             'start_time' => $slot['start'],
                             'end_time' => $slot['end'],

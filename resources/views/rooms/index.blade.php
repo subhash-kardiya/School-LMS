@@ -54,8 +54,8 @@
             $('#rooms-table').DataTable({
                 processing: true,
                 serverSide: true,
-                pageLength: 5,
-                lengthMenu: [5, 10, 25, 50],
+                pageLength: 20,
+                lengthMenu: [20, 50, 100],
                 pagingType: 'simple_numbers',
                 dom: '<"d-flex justify-content-between align-items-center p-2 border-bottom"l f>rt<"d-flex justify-content-between align-items-center p-2"i p>',
                 ajax: "{{ route('rooms.index') }}",

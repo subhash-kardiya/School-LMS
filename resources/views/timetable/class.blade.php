@@ -10,7 +10,8 @@
                 <p class="text-muted small mb-0">Weekly view with class/section filters</p>
             </div>
             @if (auth()->user()?->hasPermission('timetable.manage_all'))
-                <button type="button" class="btn btn-primary-fancy btn-sm" data-bs-toggle="collapse" data-bs-target="#tt-slots-panel">
+                <button type="button" class="btn btn-primary-fancy btn-sm" data-bs-toggle="collapse"
+                    data-bs-target="#tt-slots-panel">
                     <i class="fa fa-clock me-1"></i> Time Slots
                 </button>
             @endif
@@ -31,7 +32,6 @@
                         @endif
                         <form action="{{ route('timetable.settings.save') }}" method="POST" id="tt-settings-form">
                             @csrf
-                            <input type="hidden" name="academic_year_id" id="tt-setting-year">
                             <input type="hidden" name="class_id" id="tt-setting-class">
                             <input type="hidden" name="section_id" id="tt-setting-section">
 
@@ -46,9 +46,10 @@
                             <div class="mb-3">
                                 <label class="form-label">Days</label>
                                 <div class="d-flex gap-2 flex-wrap">
-                                    @foreach (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] as $day)
+                                    @foreach (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as $day)
                                         <label class="form-check form-check-inline">
-                                            <input class="form-check-input tt-day" type="checkbox" value="{{ $day }}">
+                                            <input class="form-check-input tt-day" type="checkbox"
+                                                value="{{ $day }}">
                                             <span class="form-check-label">{{ $day }}</span>
                                         </label>
                                     @endforeach
@@ -73,7 +74,8 @@
                                     </select>
                                 </div>
                                 <div class="col-md-3">
-                                    <button type="button" class="btn btn-primary-fancy w-100" id="tt-slot-add">Add Slot</button>
+                                    <button type="button" class="btn btn-primary-fancy w-100" id="tt-slot-add">Add
+                                        Slot</button>
                                 </div>
                             </div>
 
@@ -88,7 +90,9 @@
                                         </tr>
                                     </thead>
                                     <tbody id="tt-slot-list">
-                                        <tr><td colspan="4" class="text-muted">No slots yet.</td></tr>
+                                        <tr>
+                                            <td colspan="4" class="text-muted">No slots yet.</td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -112,29 +116,29 @@
         @include('timetable.partials.grid', [
             'dataUrl' => route('timetable.data'),
             'filters' => [
-                'classes' => $classes,
-                'sections' => $sections,
-                'teachers' => $teachers,
+                'classes' => $classes ?? [],
+                'sections' => $sections ?? [],
+                'teachers' => $teachers ?? [],
             ],
             'config' => [
-                'title' => 'Timetable',
+                'title' => 'Class Timetable',
                 'showClass' => true,
                 'showSection' => true,
-                'showAcademicYear' => false,
-                'showTeacher' => false,
-                'showWeek' => false,
+                'showTeacher' => true,
+                'showWeek' => true,
+                'showTodayWeek' => true,
                 'showExport' => true,
                 'enableDetails' => false,
-                'enableCellClick' => auth()->user()?->hasPermission('timetable.manage_all'),
+                'enableCellClick' => true,
+                'useSessionDefaults' => true,
                 'addPanelId' => 'tt-entry-modal',
-                'addPanelView' => null,
-                'timeSlots' => [],
             ],
+            'timetable' => $timetable ?? [],
         ])
     </div>
 
     <div class="modal fade" id="tt-entry-modal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered tt-entry-modal-compact">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="tt-form-title">Add Timetable Entry</h5>
@@ -150,9 +154,17 @@
     </div>
 @endsection
 
+@push('css')
+    <style>
+        .tt-entry-modal-compact {
+            max-width: 640px;
+        }
+    </style>
+@endpush
+
 @push('scripts')
     <script>
-        (function () {
+        (function() {
             const form = document.getElementById('tt-settings-form');
             if (!form) return;
 
@@ -163,7 +175,6 @@
             const slotAdd = document.getElementById('tt-slot-add');
             const daysHidden = document.getElementById('tt-days-hidden');
             const slotsHidden = document.getElementById('tt-slots-hidden');
-            const yearHidden = document.getElementById('tt-setting-year');
             const classHidden = document.getElementById('tt-setting-class');
             const sectionHidden = document.getElementById('tt-setting-section');
             const statusSelect = form.querySelector('[name="status"]');
@@ -262,23 +273,22 @@
             // Sync filter values into settings form
             const classSelect = document.querySelector('[form="tt-filters"][name="class_id"]');
             const sectionSelect = document.querySelector('[form="tt-filters"][name="section_id"]');
-            const yearSelect = document.querySelector('[form="tt-filters"][name="academic_year_id"]');
+
             function syncFilters() {
                 if (classHidden && classSelect) classHidden.value = classSelect.value || '';
                 if (sectionHidden && sectionSelect) sectionHidden.value = sectionSelect.value || '';
-                if (yearHidden && yearSelect) yearHidden.value = yearSelect.value || '';
             }
-            [classSelect, sectionSelect, yearSelect].forEach(el => {
+            [classSelect, sectionSelect].forEach(el => {
                 el?.addEventListener('change', syncFilters);
             });
             syncFilters();
 
             form.addEventListener('submit', (e) => {
                 syncFilters();
-                const missing = !classHidden?.value || !sectionHidden?.value || !yearHidden?.value;
+                const missing = !classHidden?.value || !sectionHidden?.value;
                 if (missing) {
                     e.preventDefault();
-                    alert('Please select Class, Section, and Academic Year before saving slots.');
+                    alert('Please select Class and Section before saving slots.');
                 }
             });
 
@@ -288,7 +298,7 @@
     </script>
     @if ($errors->getBag('default')->any())
         <script>
-            (function () {
+            (function() {
                 const modal = document.getElementById('tt-entry-modal');
                 if (modal && window.bootstrap) {
                     const bsModal = new bootstrap.Modal(modal);
@@ -298,7 +308,7 @@
         </script>
     @endif
     <script>
-        (function () {
+        (function() {
             const typeSelect = document.getElementById('tt_entry_type');
             if (!typeSelect) return;
             const lectureFields = document.querySelectorAll('[data-tt-field="lecture"]');

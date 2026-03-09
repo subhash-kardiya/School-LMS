@@ -52,6 +52,18 @@
     min-height: 42px;
 }
 
+/* Keep Bootstrap-like invalid state visible even with module overrides */
+.exam-flow-modern .form-control.is-invalid,
+.exam-flow-modern .form-select.is-invalid {
+    border-color: #dc3545 !important;
+}
+
+.exam-flow-modern .form-control.is-invalid:focus,
+.exam-flow-modern .form-select.is-invalid:focus {
+    border-color: #dc3545 !important;
+    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.15);
+}
+
 .exam-flow-modern .table {
     margin-bottom: 0;
 }

@@ -10,7 +10,6 @@ class TimetableSetting extends Model
     use HasFactory;
 
     protected $fillable = [
-        'academic_year_id',
         'class_id',
         'section_id',
         'days',
@@ -22,11 +21,6 @@ class TimetableSetting extends Model
         'days' => 'array',
         'slots' => 'array',
     ];
-
-    public function academicYear()
-    {
-        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
-    }
 
     public function class()
     {

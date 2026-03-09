@@ -19,35 +19,29 @@
             </div>
         </div>
 
-        <div class="row g-3 mb-3 res-stats-row">
-            <div class="col-md-2-4 col-6">
+        <div class="row g-3 mb-3 res-stats-row" id="res-stats-row" style="display: none;">
+            <div class="col-md-3 col-6" id="stat-col-1">
                 <div class="res-stat h-100" style="background:#eff6ff;border:1px solid #bfdbfe;">
-                    <div class="text-muted small">Total Students</div>
-                    <div class="fs-4 fw-bold text-dark" id="teacher-summary-total">0</div>
+                    <div class="text-muted small stat-label" id="stat-label-1">Total Students</div>
+                    <div class="fs-4 fw-bold text-dark stat-value" id="stat-value-1">0</div>
                 </div>
             </div>
-            <div class="col-md-2-4 col-6">
+            <div class="col-md-3 col-6" id="stat-col-2">
                 <div class="res-stat h-100" style="background:#f0fdf4;border:1px solid #bbf7d0;">
-                    <div class="text-muted small">Pass</div>
-                    <div class="fs-4 fw-bold text-dark" id="teacher-summary-pass">0</div>
+                    <div class="text-muted small stat-label" id="stat-label-2">Pass</div>
+                    <div class="fs-4 fw-bold text-dark stat-value" id="stat-value-2">0</div>
                 </div>
             </div>
-            <div class="col-md-2-4 col-6">
+            <div class="col-md-3 col-6" id="stat-col-3">
                 <div class="res-stat h-100" style="background:#fef2f2;border:1px solid #fecaca;">
-                    <div class="text-muted small">Fail</div>
-                    <div class="fs-4 fw-bold text-dark" id="teacher-summary-fail">0</div>
+                    <div class="text-muted small stat-label" id="stat-label-3">Fail</div>
+                    <div class="fs-4 fw-bold text-dark stat-value" id="stat-value-3">0</div>
                 </div>
             </div>
-            <div class="col-md-2-4 col-6">
+            <div class="col-md-3 col-6" id="stat-col-4">
                 <div class="res-stat h-100" style="background:#ecfeff;border:1px solid #a5f3fc;">
-                    <div class="text-muted small">Highest Marks</div>
-                    <div class="fs-4 fw-bold text-dark" id="teacher-summary-highest">-</div>
-                </div>
-            </div>
-            <div class="col-md-2-4 col-12">
-                <div class="res-stat h-100" style="background:#fffbeb;border:1px solid #fde68a;">
-                    <div class="text-muted small">Average</div>
-                    <div class="fs-4 fw-bold text-dark" id="teacher-summary-average">-</div>
+                    <div class="text-muted small stat-label" id="stat-label-4">Highest Marks</div>
+                    <div class="fs-4 fw-bold text-dark stat-value" id="stat-value-4">-</div>
                 </div>
             </div>
         </div>
@@ -55,7 +49,7 @@
         <div class="card res-card mb-3 res-filter-card">
             <div class="card-body">
                 <form id="teacher-results-filter-form" class="row g-3 align-items-end">
-                    <div class="col-md-3">
+                    <div class="col-md">
                         <label class="form-label">Class</label>
                         <select name="class_id" id="teacher-result-class" class="form-select">
                             <option value="">All Classes</option>
@@ -66,7 +60,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md">
                         <label class="form-label">Section</label>
                         <select name="section_id" id="teacher-result-section" class="form-select">
                             <option value="">All Sections</option>
@@ -77,7 +71,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md">
                         <label class="form-label">Exam</label>
                         <select name="exam_name" id="teacher-result-exam" class="form-select">
                             <option value="">All Exams</option>
@@ -88,9 +82,17 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md">
+                        <label class="form-label">Status</label>
+                        <select name="status" id="teacher-result-status" class="form-select">
+                            <option value="">All Status</option>
+                            <option value="Pass">Pass</option>
+                            <option value="Fail">Fail</option>
+                        </select>
+                    </div>
+                    <div class="col-md">
                         <label class="form-label">Search</label>
-                        <input type="text" id="teacher-result-search" class="form-control" placeholder="Search by Exam, Student, Subject, or Roll No" value="{{ request('search_text', '') }}">
+                        <input type="text" id="teacher-result-search" class="form-control" placeholder="Search..." value="{{ request('search_text', '') }}">
                     </div>
                 </form>
             </div>
@@ -140,21 +142,39 @@
         const sectionSelect = document.getElementById('teacher-result-section');
         const examSelect = document.getElementById('teacher-result-exam');
         const searchInput = document.getElementById('teacher-result-search');
-        const tableEl = document.getElementById('teacher-result-details-table');
-        const summaryTotal = document.getElementById('teacher-summary-total');
-        const summaryPass = document.getElementById('teacher-summary-pass');
-        const summaryFail = document.getElementById('teacher-summary-fail');
-        const summaryHighest = document.getElementById('teacher-summary-highest');
-        const summaryAverage = document.getElementById('teacher-summary-average');
+        const statusSelect = document.getElementById('teacher-result-status');
+        const statsRow = document.getElementById('res-stats-row');
+        const statLabel1 = document.getElementById('stat-label-1');
+        const statValue1 = document.getElementById('stat-value-1');
+        const statLabel2 = document.getElementById('stat-label-2');
+        const statValue2 = document.getElementById('stat-value-2');
+        const statLabel3 = document.getElementById('stat-label-3');
+        const statValue3 = document.getElementById('stat-value-3');
+        const statLabel4 = document.getElementById('stat-label-4');
+        const statValue4 = document.getElementById('stat-value-4');
+        const isStudentLike = false; // Teacher is never student-like here
+
         if (!tableEl) return;
 
         function updateSummary(summary) {
-            const safe = summary || {};
-            if (summaryTotal) summaryTotal.textContent = safe.total_students ?? 0;
-            if (summaryPass) summaryPass.textContent = safe.pass_students ?? 0;
-            if (summaryFail) summaryFail.textContent = safe.fail_students ?? 0;
-            if (summaryHighest) summaryHighest.textContent = safe.highest_marks ?? '-';
-            if (summaryAverage) summaryAverage.textContent = safe.average_percentage ?? '-';
+            if (!summary || summary.total_students == 0) {
+                if (statsRow) statsRow.style.display = 'none';
+                return;
+            }
+
+            if (statsRow) statsRow.style.display = 'flex';
+
+            if (statLabel1) statLabel1.textContent = 'Total Students';
+            if (statValue1) statValue1.textContent = summary.total_students ?? 0;
+
+            if (statLabel2) statLabel2.textContent = 'Pass';
+            if (statValue2) statValue2.textContent = summary.pass_students ?? 0;
+
+            if (statLabel3) statLabel3.textContent = 'Fail';
+            if (statValue3) statValue3.textContent = summary.fail_students ?? 0;
+
+            if (statLabel4) statLabel4.textContent = 'Highest Marks';
+            if (statValue4) statValue4.textContent = summary.highest_marks ?? '-';
         }
 
         const dt = $('#teacher-result-details-table').DataTable({
@@ -171,6 +191,7 @@
                     d.section_id = sectionSelect ? sectionSelect.value : '';
                     d.exam_name = examSelect ? examSelect.value : '';
                     d.search_text = searchInput ? searchInput.value : '';
+                    d.status = statusSelect ? statusSelect.value : ''; // Added this line
                 }
             },
             columns: [
@@ -285,6 +306,9 @@
         });
         examSelect && examSelect.addEventListener('change', function () {
             syncHelpState();
+            redraw();
+        });
+        statusSelect && statusSelect.addEventListener('change', function () {
             redraw();
         });
         searchInput && searchInput.addEventListener('input', function () {

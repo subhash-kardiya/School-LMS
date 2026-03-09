@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use Illuminate\Support\Facades\Auth;
 
 class SettingsController extends Controller
@@ -26,6 +27,18 @@ class SettingsController extends Controller
             abort(403, 'Unauthorized access');
         }
 
-        return view('settings.index');
+        $promotionAcademicYears = AcademicYear::query()
+            ->orderBy('start_date')
+            ->orderBy('name')
+            ->get(['id', 'name', 'start_date', 'end_date', 'is_active']);
+
+        $activeAcademicYearId = (int) ($promotionAcademicYears->firstWhere('is_active', 1)->id ?? 0);
+        $defaultFromYearId = (int) old('from_academic_year_id', $activeAcademicYearId);
+
+        return view('settings.index', compact(
+            'promotionAcademicYears',
+            'activeAcademicYearId',
+            'defaultFromYearId'
+        ));
     }
 }

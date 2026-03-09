@@ -5,11 +5,45 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Room;
 use App\Models\TeacherMapping;
+use App\Models\Section;
+use App\Models\Student;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class RoomController extends Controller
 {
+    private function mappedSectionStudentCountsForRoom(int $roomId): array
+    {
+        $sectionIds = TeacherMapping::query()
+            ->where('room_id', $roomId)
+            ->select('section_id')
+            ->pluck('section_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($sectionIds->isEmpty()) {
+            return [];
+        }
+
+        return Section::query()
+            ->whereIn('id', $sectionIds)
+            ->with('class:id,name')
+            ->orderBy('name')
+            ->get(['id', 'name', 'class_id'])
+            ->map(function ($section) {
+                return [
+                    'id' => (int) $section->id,
+                    'name' => (string) $section->name,
+                    'class_name' => (string) ($section->class->name ?? 'N/A'),
+                    'students' => (int) Student::query()->where('section_id', $section->id)->count(),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
     private function canPermission(string $permission): bool
     {
         $user = Auth::user();
@@ -27,7 +61,13 @@ class RoomController extends Controller
         }
 
         if ($request->ajax()) {
-            $query = Room::query()->latest();
+            $query = Room::query()
+                ->addSelect([
+                    'teacher_mappings_count' => TeacherMapping::query()
+                        ->selectRaw('COUNT(*)')
+                        ->whereColumn('room_id', 'rooms.id'),
+                ])
+                ->latest();
 
             return datatables()->of($query)
                 ->addIndexColumn()
@@ -37,16 +77,22 @@ class RoomController extends Controller
                         : '<span class="badge bg-danger-subtle text-danger">Inactive</span>';
                 })
                 ->addColumn('action', function ($row) {
+                    $hasMapping = (int) ($row->teacher_mappings_count ?? 0) > 0;
+
                     return '<div class="d-flex justify-content-end gap-1">
-                        <a href="' . route('rooms.edit', $row->id) . '" class="btn btn-sm btn-light" title="Edit">
+                        <a href="' . route('rooms.edit', $row->id) . '" class="btn-action btn-edit-soft" title="Edit">
                             <i class="fas fa-pen"></i>
                         </a>
-                        <form action="' . route('rooms.destroy', $row->id) . '" method="POST" onsubmit="return confirm(\'Delete this room?\')">
-                            ' . csrf_field() . method_field('DELETE') . '
-                            <button class="btn btn-sm btn-light text-danger" title="Delete">
+                        ' . ($hasMapping
+                            ? '<button type="button" class="btn-action btn-delete-soft js-warning-toast" title="Cannot delete: mapping exists" data-warning-message="Cannot delete this room because it is already used in class mapping. Please remove mapping first." style="opacity:.6;cursor:not-allowed;">
                                 <i class="fas fa-trash"></i>
-                            </button>
-                        </form>
+                              </button>'
+                            : '<form action="' . route('rooms.destroy', $row->id) . '" method="POST" class="js-confirm-form" data-confirm-title="Delete Room" data-confirm-message="Delete this room?">
+                                ' . csrf_field() . method_field('DELETE') . '
+                                <button class="btn-action btn-delete-soft" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                              </form>') . '
                     </div>';
                 })
                 ->rawColumns(['status_badge', 'action'])
@@ -105,6 +151,35 @@ class RoomController extends Controller
             'capacity' => 'nullable|integer|min:1|max:5000',
             'status' => 'required|boolean',
         ]);
+
+        if ((int) ($validated['status'] ?? 1) === 0 && (int) $room->status !== 0) {
+            $mappingCount = (int) TeacherMapping::query()->where('room_id', $room->id)->count();
+            if ($mappingCount > 0) {
+                throw ValidationException::withMessages([
+                    'status' => "Room cannot be set inactive because {$mappingCount} class mapping(s) exist. Please remove mapping first.",
+                ]);
+            }
+        }
+
+        $sectionStudentCounts = $this->mappedSectionStudentCountsForRoom((int) $room->id);
+        if (!empty($sectionStudentCounts)) {
+            $requiredCapacity = (int) collect($sectionStudentCounts)->max('students');
+            $newCapacity = (int) ($validated['capacity'] ?? 0);
+
+            if ($newCapacity < $requiredCapacity) {
+                $blockingSections = collect($sectionStudentCounts)
+                    ->filter(fn($row) => (int) $row['students'] > $newCapacity)
+                    ->map(fn($row) => $row['class_name'] . ' - ' . $row['name'] . ' (' . $row['students'] . ' students)')
+                    ->implode(', ');
+
+                return redirect()
+                    ->back()
+                    ->withInput()
+                    ->withErrors([
+                        'capacity' => 'Room capacity cannot be less than mapped section student strength. Blocking section(s): ' . $blockingSections . '.',
+                    ]);
+            }
+        }
 
         $room->update($validated);
 

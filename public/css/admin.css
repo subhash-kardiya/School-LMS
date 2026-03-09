@@ -238,6 +238,16 @@ body {
     transform: scale(1.05);
 }
 
+.btn-view-soft {
+    background: rgba(14, 165, 233, .12);
+    color: #0284c7;
+}
+
+.btn-view-soft:hover {
+    background: rgba(14, 165, 233, .2);
+    transform: scale(1.05);
+}
+
 .btn-delete-soft {
     background: rgba(239, 68, 68, .12);
     color: #dc2626;
@@ -1076,4 +1086,17 @@ form.d-inline {
 .detail-grid strong {
     display: block;
     margin-top: 4px;
+}
+/* Standardize action icons across all table action columns */
+.table td .btn i,
+.table td .btn-action i,
+.dataTable td .btn i,
+.dataTable td .btn-action i {
+    width: 14px;
+    min-width: 14px;
+    font-size: 13px;
+    line-height: 1;
+    text-align: center;
+    display: inline-block;
+    vertical-align: middle;
 }

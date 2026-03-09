@@ -23,6 +23,11 @@
                 {{ session('error') }}
             </div>
         @endif
+        @if (session('warning'))
+            <div class="alert alert-warning border-0 shadow-sm mb-3">
+                {{ session('warning') }}
+            </div>
+        @endif
 
         <div class="card">
             <div class="card-header">
@@ -30,7 +35,7 @@
             </div>
             <div class="card-body p-0">
                 <select id="subjectClassFilter" class="form-select form-select-sm d-none">
-                    <option value="">All Classes</option>
+                    <option value="all">All Classes</option>
                     @foreach ($classes as $class)
                         <option value="{{ $class->id }}">{{ $class->name }}</option>
                     @endforeach
@@ -67,10 +72,18 @@
             $('#subjects-table').DataTable({
                 processing: true,
                 serverSide: true,
+                pageLength: 20,
+                lengthMenu: [20, 50, 100],
                 ajax: {
                     url: "{{ route('subjects.index') }}",
                     data: function(d) {
-                        d.class_id = classFilter.val();
+                        const selected = (classFilter.val() || '').toString().trim().toLowerCase();
+                        if (!selected || selected === 'all') {
+                            d.class_id = 'all';
+                            return;
+                        }
+                        const classId = parseInt(selected, 10);
+                        d.class_id = (!Number.isNaN(classId) && classId > 0) ? classId : 'all';
                     }
                 },
                 dom: '<"d-flex justify-content-between align-items-center p-2 border-bottom"l f>rt<"d-flex justify-content-between align-items-center p-4"i p>',

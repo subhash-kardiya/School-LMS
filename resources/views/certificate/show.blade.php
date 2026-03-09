@@ -29,15 +29,6 @@
 
         <div class="card glass-card">
             <div class="card-body p-4">
-                <div class="preview-head">
-                    <div class="crest">subhash</div>
-                    <div>
-                        <div class="school-title">School LMS</div>
-                        <div class="school-sub">Official Certificate</div>
-                    </div>
-                    <div class="chip">{{ ucfirst($certificate->certificate_type) }}</div>
-                </div>
-
                 <div class="certificate-sheet premium">
                     @php
                         $studentName = $certificate->student?->student_name ?? 'N/A';

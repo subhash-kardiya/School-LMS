@@ -14,7 +14,6 @@ return new class extends Migration
             $table->foreignId('section_id')->constrained('sections')->onDelete('cascade');
             $table->foreignId('subject_id')->nullable()->constrained('subjects')->onDelete('cascade');
             $table->foreignId('teacher_id')->nullable()->constrained('teachers')->onDelete('cascade');
-            $table->foreignId('academic_year_id')->nullable()->constrained('academic_years')->onDelete('set null');
             $table->string('day_of_week');
             $table->time('start_time');
             $table->time('end_time');

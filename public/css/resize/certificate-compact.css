@@ -1,5 +1,5 @@
 .certificate-modern.certificate-module-compact {
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .certificate-modern.certificate-module-compact.container-fluid {
@@ -30,17 +30,17 @@
 }
 
 .certificate-modern.certificate-module-compact .table {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
 }
 
 .certificate-modern.certificate-module-compact .table thead th {
-    font-size: 0.7rem;
-    padding: 9px 10px;
+    font-size: 0.68rem;
+    padding: 8px 9px;
 }
 
 .certificate-modern.certificate-module-compact .table tbody td {
-    font-size: 0.82rem;
-    padding: 8px 10px;
+    font-size: 0.78rem;
+    padding: 7px 9px;
 }
 
 .certificate-modern.certificate-module-compact .form-label {
@@ -55,8 +55,8 @@
 }
 
 .certificate-modern.certificate-module-compact .btn {
-    font-size: 0.82rem;
-    padding: 0.4rem 0.75rem;
+    font-size: 0.76rem;
+    padding: 0.32rem 0.62rem;
 }
 
 .certificate-modern.certificate-module-compact .badge,
@@ -67,7 +67,7 @@
 
 .certificate-modern.certificate-module-compact .text-muted,
 .certificate-modern.certificate-module-compact .small {
-    font-size: 0.78rem !important;
+    font-size: 0.72rem !important;
 }
 
 .certificate-modern.certificate-module-compact .preview-head .school-title {
@@ -81,4 +81,19 @@
 .certificate-modern.certificate-module-compact .leaving-form-table td,
 .certificate-modern.certificate-module-compact .bf-line {
     font-size: 0.8rem;
+}
+
+.certificate-modern.certificate-module-compact .certificate-request-table th:last-child,
+.certificate-modern.certificate-module-compact .certificate-request-table td:last-child {
+    min-width: 215px;
+    white-space: nowrap;
+}
+
+.certificate-modern.certificate-module-compact .certificate-request-table .text-end .d-inline-flex {
+    flex-wrap: nowrap !important;
+    gap: 0.35rem !important;
+}
+
+.certificate-modern.certificate-module-compact .certificate-request-table .btn {
+    padding: 0.3rem 0.56rem;
 }

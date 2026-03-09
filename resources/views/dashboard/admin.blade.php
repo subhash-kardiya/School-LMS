@@ -54,8 +54,8 @@
             <a href="{{ route('exams.schedule') }}" class="adminx-kpi-link" title="Go to Academic Data">
                 <div class="adminx-kpi-item">
                     <small><i class="bi bi-award-fill me-1"></i>Academic Average</small>
-                    <strong>{{ $academicAverage ?? 'B+' }}</strong>
-                </div>
+                    <strong>{{ $academicAverage ?? 'B' }}</strong>
+                    </div>
             </a>
         </div>
 
@@ -82,13 +82,16 @@
                     <div class="adminx-chart-wrap adminx-chart-wrap-line"><canvas id="attendanceChart"></canvas></div>
                 </div>
 
-                <div class="adminx-card p-3 mb-3">
+                <div class="adminx-card p-3 mb-3 adminx-grade-card">
                     <div class="adminx-card-head">
                         <div>
                             <h5>Grade Trends</h5>
                             <p>Class 1 to 10 overall grade with school-level benchmark</p>
                         </div>
-                        <div class="adminx-grade">{{ $overallGradeLabel ?? 'B+' }} <small>Overall</small></div>
+                        <div class="adminx-grade">
+                            <span class="adminx-grade-value">{{ $overallGradeLabel ?? 'B' }}</span>
+                            <small>Overall</small>
+                        </div>
                     </div>
                     <div class="adminx-grade-insights">
                         <span class="grade-chip is-top">Top: {{ $topGradeClass ?? '-' }}
@@ -349,28 +352,25 @@
                 const gradeLetters = @json($gradeLetters);
                 const overallGradePct = Number(@json($overallGradePct ?? 0));
                 const gradeToPoint = {
-                    'C': 1,
-                    'C+': 2,
-                    'B': 3,
-                    'B+': 4,
-                    'A': 5,
-                    'A+': 6
+                    'F': 1,
+                    'D': 2,
+                    'C': 3,
+                    'B': 4,
+                    'A': 5
                 };
                 const pointToGrade = {
-                    1: 'C',
-                    2: 'C+',
-                    3: 'B',
-                    4: 'B+',
-                    5: 'A',
-                    6: 'A+'
+                    1: 'F',
+                    2: 'D',
+                    3: 'C',
+                    4: 'B',
+                    5: 'A'
                 };
                 const classGradePoints = gradeLetters.map((g) => gradeToPoint[g] ?? 1);
                 const overallGradePoint = (() => {
-                    if (overallGradePct >= 90) return 6;
-                    if (overallGradePct >= 80) return 5;
-                    if (overallGradePct >= 70) return 4;
-                    if (overallGradePct >= 60) return 3;
-                    if (overallGradePct >= 50) return 2;
+                    if (overallGradePct >= 90) return 5;
+                    if (overallGradePct >= 80) return 4;
+                    if (overallGradePct >= 70) return 3;
+                    if (overallGradePct >= 60) return 2;
                     return 1;
                 })();
                 const enrollmentLabels = @json($enrollmentLabels);
@@ -472,11 +472,20 @@
                         datasets: [{
                                 label: 'Class Overall %',
                                 data: classGradePoints,
-                                backgroundColor: 'rgba(58, 167, 255, 0.85)',
+                                backgroundColor: (ctx) => {
+                                    const chart = ctx.chart;
+                                    const area = chart.chartArea;
+                                    if (!area) return 'rgba(58, 167, 255, 0.85)';
+                                    const gradient = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                                    gradient.addColorStop(0, 'rgba(35, 136, 255, 0.95)');
+                                    gradient.addColorStop(1, 'rgba(113, 202, 255, 0.72)');
+                                    return gradient;
+                                },
                                 borderColor: '#2a64cc',
-                                borderWidth: 1.5,
-                                borderRadius: 8,
-                                barThickness: 16
+                                borderWidth: 1.2,
+                                borderRadius: 12,
+                                barThickness: 24,
+                                maxBarThickness: 30
                             },
                             {
                                 type: 'line',
@@ -485,7 +494,11 @@
                                 borderColor: '#17388f',
                                 borderWidth: 2.5,
                                 borderDash: [6, 4],
-                                pointRadius: 0,
+                                pointRadius: 2,
+                                pointHoverRadius: 4,
+                                pointBackgroundColor: '#17388f',
+                                pointBorderColor: '#ffffff',
+                                pointBorderWidth: 1.5,
                                 tension: 0,
                                 fill: false
                             }
@@ -507,10 +520,17 @@
                             tooltip: {
                                 mode: 'index',
                                 intersect: false,
+                                backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                                titleColor: '#f8fafc',
+                                bodyColor: '#e2e8f0',
+                                borderColor: 'rgba(148, 163, 184, 0.35)',
+                                borderWidth: 1,
+                                padding: 12,
+                                cornerRadius: 10,
                                 callbacks: {
                                     label: (context) => {
                                         const gradeText = pointToGrade[Math.round(Number(context.parsed
-                                            .y))] ?? 'C';
+                                            .y))] ?? 'F';
                                         if (context.datasetIndex === 0) {
                                             const pct = Number(gradeData[context.dataIndex] ?? 0).toFixed(
                                                 1);
@@ -527,18 +547,34 @@
                         },
                         scales: {
                             x: {
-                                grid
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    color: '#4b5563',
+                                    font: {
+                                        weight: '600'
+                                    }
+                                }
                             },
                             y: {
                                 grid,
                                 beginAtZero: true,
-                                min: 1,
-                                max: 6,
+                                min: 0,
+                                max: 5,
                                 ticks: {
                                     stepSize: 1,
-                                    callback: (value) => pointToGrade[value] ?? ''
+                                    color: '#4b5563',
+                                    font: {
+                                        weight: '600'
+                                    },
+                                    callback: (value) => value >= 1 ? (pointToGrade[value] ?? '') : ''
                                 }
                             }
+                        },
+                        animation: {
+                            duration: 900,
+                            easing: 'easeOutQuart'
                         }
                     }
                 });

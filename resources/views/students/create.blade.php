@@ -16,8 +16,8 @@
     </div>
 
 
-    <div class="card shadow-sm border-0 rounded-4">
-        <div class="card-body p-4">
+    <div class="card shadow-sm border-0 rounded-4 student-modern-card">
+        <div class="card-body p-4 p-lg-5">
 
             @if ($errors->any())
                 <div class="alert alert-danger">
@@ -30,9 +30,9 @@
                 <?php echo csrf_field(); ?>
 
 
-                <h6 class="fw-bold text-primary border-bottom pb-2 mb-4">Personal Details</h6>
+                <h6 class="fw-bold text-primary border-bottom pb-2 mb-4 student-form-title">Personal Details</h6>
 
-                <div class="row g-3">
+                <div class="row g-3 student-form-block">
                     <div class="col-md-4">
                         <label class="form-label">Student Name</label>
                         <input type="text" name="student_name" class="form-control @error('student_name') is-invalid @enderror"
@@ -145,9 +145,9 @@
                 </div>
 
 
-                <h6 class="fw-bold text-primary border-bottom pb-2 mt-5 mb-4">Academic Details</h6>
+                <h6 class="fw-bold text-primary border-bottom pb-2 mt-5 mb-4 student-form-title">Academic Details</h6>
 
-                <div class="row g-3">
+                <div class="row g-3 student-form-block">
                     <div class="col-md-3">
                         <label class="form-label">Class</label>
                         <select name="class_id" id="class_id" class="form-select @error('class_id') is-invalid @enderror">
@@ -188,9 +188,9 @@
 
                 </div>
 
-                <h6 class="fw-bold text-primary border-bottom pb-2 mt-5 mb-4">Parent Details</h6>
+                <h6 class="fw-bold text-primary border-bottom pb-2 mt-5 mb-4 student-form-title">Parent Details</h6>
 
-                <div class="row g-3">
+                <div class="row g-3 student-form-block">
                     <div class="col-md-4">
                         <label class="form-label">Parent Name</label>
                         <input type="text" name="parent_name" class="form-control @error('parent_name') is-invalid @enderror"
@@ -232,9 +232,9 @@
                     </div>
                 </div>
 
-                <h6 class="fw-bold text-primary border-bottom pb-2 mt-5 mb-4">System Details</h6>
+                <h6 class="fw-bold text-primary border-bottom pb-2 mt-5 mb-4 student-form-title">System Details</h6>
 
-                <div class="row g-3">
+                <div class="row g-3 student-form-block">
                     <div class="col-md-3">
                         <label class="form-label">Status</label>
                         <select name="status" class="form-select @error('status') is-invalid @enderror">
@@ -274,6 +274,49 @@
 
 <?php $__env->startPush('css'); ?>
 <link rel="stylesheet" href="<?php echo e(asset('css/resize/student-compact.css')); ?>">
+<style>
+    .student-modern-card {
+        border-radius: 18px !important;
+        overflow: hidden;
+        background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+    }
+
+    .student-form-title {
+        color: #1f3c88 !important;
+        letter-spacing: 0.2px;
+    }
+
+    .student-form-block {
+        margin: 0;
+        padding: 1rem;
+        border-radius: 14px;
+        border: 1px solid #e8eef8;
+        background: #ffffff;
+        box-shadow: 0 2px 10px rgba(18, 42, 86, 0.04);
+    }
+
+    .student-module-compact .form-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #4c5d85;
+        text-transform: uppercase;
+        letter-spacing: .3px;
+    }
+
+    .student-module-compact .form-control,
+    .student-module-compact .form-select {
+        border-radius: 10px;
+        border-color: #d9e2f2;
+        min-height: 40px;
+        background-color: #fcfdff;
+    }
+
+    .student-module-compact .form-control:focus,
+    .student-module-compact .form-select:focus {
+        border-color: #7b9cff;
+        box-shadow: 0 0 0 .2rem rgba(54, 100, 255, .12);
+    }
+</style>
 <?php $__env->stopPush(); ?>
 
 <?php $__env->startPush('scripts'); ?>
@@ -292,8 +335,12 @@
 
                 data.forEach(section => {
                     const selected = oldSectionId && String(section.id) === String(oldSectionId) ? ' selected' : '';
+                    const full = section.is_full ? ' disabled' : '';
+                    const label = section.is_full
+                        ? `${section.name} (Full ${section.occupied}/${section.capacity})`
+                        : `${section.name} (${section.occupied}/${section.capacity})`;
                     $('#section_id').append(
-                        `<option value="${section.id}"${selected}>${section.name}</option>`
+                        `<option value="${section.id}"${selected}${full}>${label}</option>`
                     );
                 });
             });

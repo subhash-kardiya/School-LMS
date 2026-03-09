@@ -18,6 +18,7 @@ class SubjectFactory extends Factory
             'subject_code' => strtoupper(fake()->bothify('SUB-###??')),
             'class_id' => null,
             'section_id' => null,
+            'academic_year_id' => null,
             'status' => 1,
         ];
     }

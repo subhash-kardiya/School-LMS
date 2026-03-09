@@ -12,6 +12,7 @@ use App\Models\Section;
 use App\Models\Classes;
 use App\Models\Subject;
 use App\Models\Room;
+use App\Models\Student;
 
 class TeacherMappingController extends Controller
 {
@@ -32,9 +33,18 @@ class TeacherMappingController extends Controller
 
     private function formData(): array
     {
+        $selectedAcademicYearId = session('selected_academic_year_id');
+
         return [
             'teachers' => Teacher::orderBy('name')->get(),
-            'classes' => Classes::with(['academicYear', 'sections'])->orderBy('name')->get(),
+            'classes' => Classes::with(['academicYear', 'sections' => function ($q) {
+                    $q->orderBy('name');
+                }])
+                ->when($selectedAcademicYearId, function ($q) use ($selectedAcademicYearId) {
+                    $q->where('academic_year_id', $selectedAcademicYearId);
+                })
+                ->orderBy('name')
+                ->get(),
             'subjects' => Subject::orderBy('name')->get(),
             'rooms' => Room::where('status', 1)->orderBy('name')->get(),
         ];
@@ -45,6 +55,7 @@ class TeacherMappingController extends Controller
         $validated = $request->validate([
             'teacher_id' => 'required|exists:teachers,id',
             'section_id' => 'required|exists:sections,id',
+            'class_id' => 'required|exists:classes,id',
             'subject_id' => 'required|exists:subjects,id',
             'room_id' => 'required|exists:rooms,id',
         ]);
@@ -52,6 +63,18 @@ class TeacherMappingController extends Controller
         $section = Section::with('class')->findOrFail((int) $validated['section_id']);
         $academicYearId = (int) ($section->class->academic_year_id ?? 0);
         $subject = Subject::findOrFail((int) $validated['subject_id']);
+        $room = Room::findOrFail((int) $validated['room_id']);
+        $sectionStrength = (int) Student::query()->where('section_id', (int) $section->id)->count();
+        $roomCapacity = (int) ($room->capacity ?? 0);
+
+        if ($roomCapacity < $sectionStrength) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'room_id' => 'Selected room capacity (' . $roomCapacity . ') is less than section strength (' . $sectionStrength . ') for ' . ($section->class->name ?? 'N/A') . ' - ' . $section->name . '.',
+                ]);
+        }
+
         if ((int) $subject->class_id !== (int) $section->class_id) {
             return redirect()->back()
                 ->withInput()
@@ -112,22 +135,26 @@ class TeacherMappingController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
+            $rawClassId = trim((string) $request->input('class_id', ''));
+            $rawSectionId = trim((string) $request->input('section_id', ''));
+            $selectedClassId = ctype_digit($rawClassId) ? (int) $rawClassId : 0;
+            $selectedSectionId = ctype_digit($rawSectionId) ? (int) $rawSectionId : 0;
+
             $query = TeacherMapping::with(['teacher', 'section.class.academicYear', 'subject', 'room'])
                 ->whereHas('section.class', function($q) {
                     $q->when(session('selected_academic_year_id'), function($sq) {
                         $sq->where('academic_year_id', session('selected_academic_year_id'));
                     });
                 })
+                ->when($selectedClassId > 0, function ($q) use ($selectedClassId) {
+                    $q->whereHas('section', function ($sq) use ($selectedClassId) {
+                        $sq->where('class_id', $selectedClassId);
+                    });
+                })
+                ->when($selectedSectionId > 0, function ($q) use ($selectedSectionId) {
+                    $q->where('section_id', $selectedSectionId);
+                })
                 ->latest();
-
-            if ($request->filled('class_id')) {
-                $query->whereHas('section', function ($q) use ($request) {
-                    $q->where('class_id', (int) $request->class_id);
-                });
-            }
-            if ($request->filled('section_id')) {
-                $query->where('section_id', (int) $request->section_id);
-            }
 
             return datatables()->of($query)
                 ->addIndexColumn()
@@ -156,7 +183,7 @@ class TeacherMappingController extends Controller
                         <a href="'.route('teacher.mapping.edit', $row->id).'" class="btn-action btn-view-soft" title="Edit">
                             <i class="fas fa-pen"></i>
                         </a>
-                        <form action="'.route('teacher.mapping.destroy', $row->id).'" method="POST" class="d-inline" onsubmit="return confirm(\'Remove this mapping?\')">
+                        <form action="'.route('teacher.mapping.destroy', $row->id).'" method="POST" class="d-inline js-confirm-form" data-confirm-title="Remove Mapping" data-confirm-message="Remove this mapping?">
                             ' . csrf_field() . method_field('DELETE') . '
                             <button type="submit" class="btn-action btn-delete-soft" title="Delete"><i class="fas fa-trash"></i></button>
                         </form>

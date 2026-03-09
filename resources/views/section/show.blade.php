@@ -98,7 +98,8 @@
                 <div class="mt-5 pt-4 border-top d-flex justify-content-between align-items-center">
                     <div class="text-muted small">Record initialized on <?php echo e($section->created_at->format('M d, Y')); ?></div>
                     <form action="<?php echo e(route('section.destroy', $section->id)); ?>" method="POST"
-                        onsubmit="return confirm('Are you sure you want to delete this section?')">
+                        class="js-confirm-form" data-confirm-title="Delete Section"
+                        data-confirm-message="Are you sure you want to delete this section?">
                         <?php echo csrf_field(); ?>
                         <?php echo method_field('DELETE'); ?>
                         <button type="submit" class="btn btn-danger px-4 shadow-sm hover-scale transition">

@@ -1,5 +1,134 @@
+@push('css')
+    <style>
+        .ttm-shell {
+            border: 1px solid #e3e8f2;
+            border-radius: 14px;
+            padding: 12px;
+            background: #ffffff;
+        }
+
+        .ttm-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e5ebf5;
+        }
+
+        .ttm-top h6 {
+            margin: 0;
+            font-weight: 600;
+            color: #1f2a44;
+            font-size: 1rem;
+        }
+
+        .ttm-top p {
+            margin: 2px 0 0;
+            color: #51607f;
+            font-size: 0.8rem;
+        }
+
+        .ttm-pill {
+            background: #eef2ff;
+            color: #3c4aa3;
+            border: 1px solid #d7defa;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.35px;
+        }
+
+        .ttm-grid .form-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #40516f;
+            margin-bottom: 6px;
+        }
+
+        .ttm-grid .form-select,
+        .ttm-grid .form-control {
+            height: 42px;
+            border-radius: 9px;
+            border: 1px solid #d5dcea;
+            background: #fff;
+            box-shadow: none;
+            font-size: 0.95rem;
+        }
+
+        .ttm-grid .form-control[disabled],
+        .ttm-grid .form-control[readonly] {
+            background: #eef2fb;
+            color: #34425e;
+        }
+
+        .ttm-grid .form-select:focus,
+        .ttm-grid .form-control:focus {
+            border-color: #5b7cff;
+            box-shadow: 0 0 0 0.2rem rgba(91, 124, 255, 0.14);
+        }
+
+        .ttm-note {
+            font-size: 0.8rem;
+            color: #5b6885;
+            margin-top: 6px;
+            display: block;
+        }
+
+        .ttm-actions {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #e8edf6;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .ttm-save {
+            min-width: 140px;
+            height: 40px;
+            border: none;
+            border-radius: 10px;
+            background: #3f5efb;
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.9rem;
+            box-shadow: 0 8px 18px rgba(63, 94, 251, 0.2);
+        }
+
+        .ttm-delete {
+            min-width: 115px;
+            height: 40px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .ttm-actions {
+                justify-content: stretch;
+            }
+
+            .ttm-save,
+            .ttm-delete {
+                width: 100%;
+            }
+        }
+    </style>
+@endpush
+
 <div class="tt-add-panel">
-    <div class="p-2">
+    <div class="ttm-shell">
+
+
         <form action="{{ route('timetable.class.store') }}" method="POST" id="tt-entry-form"
             data-create-url="{{ route('timetable.class.store') }}">
             @csrf
@@ -9,8 +138,8 @@
                 <div class="alert alert-danger border-0 shadow-sm mb-3">{{ $message }}</div>
             @enderror
 
-            <div class="row g-4">
-                <div class="col-md-4">
+            <div class="row g-4 ttm-grid">
+                <div class="col-md-6">
                     <label class="form-label">Slot</label>
                     <select
                         class="form-select @error('start_time') is-invalid @enderror @error('end_time') is-invalid @enderror"
@@ -28,7 +157,7 @@
                         <span class="text-danger d-block">{{ $message }}</span>
                     @enderror
                 </div>
-                <div class="col-md-4" data-tt-field="lecture">
+                <div class="col-md-6" data-tt-field="lecture">
                     <label class="form-label">Subject</label>
                     <select name="subject_id" class="form-select @error('subject_id') is-invalid @enderror"
                         id="tt_subject_id">
@@ -38,24 +167,23 @@
                         <span class="text-danger d-block">{{ $message }}</span>
                     @enderror
                 </div>
-                <div class="col-md-4" data-tt-field="lecture">
+                <div class="col-md-6" data-tt-field="lecture">
                     <label class="form-label">Teacher (Auto)</label>
                     <input type="text" class="form-control" id="tt_teacher_name" placeholder="Auto assigned"
                         disabled>
                     <input type="hidden" name="teacher_id" id="tt_teacher_id">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <label class="form-label">Room Number</label>
                     <input type="text" name="room" class="form-control @error('room') is-invalid @enderror"
                         id="tt_room" value="{{ old('room') }}" placeholder="Auto from class mapping" readonly>
-                    <small class="text-muted">Auto fetched from Class Mapping (Class + Section).</small>
+                    <small class="ttm-note">Room automatically comes from Class Mapping (Class + Section).</small>
                     @error('room')
                         <span class="text-danger d-block">{{ $message }}</span>
                     @enderror
                 </div>
                 <input type="hidden" name="class_id" id="tt_class_id">
                 <input type="hidden" name="section_id" id="tt_section_id">
-                <input type="hidden" name="academic_year_id" id="tt_academic_year_id">
                 <input type="hidden" name="day_of_week" id="tt_day_of_week">
                 <input type="hidden" name="start_time" id="tt_start_time">
                 <input type="hidden" name="end_time" id="tt_end_time">
@@ -63,20 +191,19 @@
                 <input type="hidden" name="status" value="1">
             </div>
 
-            <div class="d-flex justify-content-end mt-4">
-                <button type="submit" class="btn btn-primary-fancy px-5" id="tt-form-submit">Save Entry</button>
-            </div>
-        </form>
-        <div class="d-flex justify-content-end mt-3">
-            <form action="" method="POST" id="tt-delete-form">
-                @csrf
-                <input type="hidden" name="_method" id="tt_delete_method" value="DELETE">
-                <button type="submit" class="btn btn-outline-danger px-4 d-none" id="tt-form-delete"
-                    onclick="return confirm('Delete this entry?')">
+            <div class="ttm-actions">
+                <button type="submit" form="tt-delete-form" class="btn btn-outline-danger ttm-delete d-none"
+                    id="tt-form-delete">
                     Delete
                 </button>
-            </form>
-        </div>
+                <button type="submit" class="btn ttm-save" id="tt-form-submit">Save Entry</button>
+            </div>
+        </form>
+        <form action="" method="POST" id="tt-delete-form" class="js-confirm-form"
+            data-confirm-title="Delete Timetable Entry" data-confirm-message="Delete this entry?">
+            @csrf
+            <input type="hidden" name="_method" id="tt_delete_method" value="DELETE">
+        </form>
     </div>
 </div>
 
@@ -214,9 +341,8 @@
                 subjectSelect?.classList.remove('is-invalid');
                 slotSelect?.classList.remove('is-invalid');
 
-                if (!classInput.value || !sectionInput.value || !document.getElementById('tt_academic_year_id')
-                    ?.value) {
-                    errors.push('Please select Class, Section, and Academic Year from filters.');
+                if (!classInput.value || !sectionInput.value) {
+                    errors.push('Please select Class and Section from filters.');
                 }
                 if (!slotSelect?.value || !startInput.value || !endInput.value) {
                     errors.push('Please select a valid time slot.');

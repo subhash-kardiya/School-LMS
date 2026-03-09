@@ -47,10 +47,11 @@
 }
 
 .preview-head {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(90px, 1fr) auto minmax(90px, 1fr);
     align-items: center;
-    justify-content: space-between;
     margin-bottom: 14px;
+    column-gap: 10px;
 }
 
 .crest {
@@ -62,6 +63,20 @@
     display: grid;
     place-items: center;
     font-weight: 700;
+}
+
+.preview-head > div:nth-child(2) {
+    text-align: center;
+}
+
+.preview-head.preview-head-title-only {
+    display: flex;
+    justify-content: center;
+}
+
+.preview-head.preview-head-title-only .school-title {
+    text-align: center;
+    font-size: 1.2rem;
 }
 
 .school-title {
@@ -81,6 +96,7 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
+    justify-self: end;
 }
 
 .certificate-sheet.premium {
@@ -816,6 +832,13 @@
     .leaving-signatures {
         flex-direction: column;
         align-items: flex-start;
+    }
+    .preview-head {
+        grid-template-columns: 1fr;
+        row-gap: 6px;
+    }
+    .chip {
+        justify-self: start;
     }
 }
 

@@ -247,7 +247,7 @@
         </a>
         <div class="collapse {{ $attendanceActive ? 'show' : '' }}" id="submenu-attendance" data-bs-parent="#sidebar-accordion">
             @if ($isStudent)
-                <a href="{{ route('student.attendance') }}"
+                <a href="{{ route('student.attendance') }}" 
                     class="ps-5 submenu {{ request()->routeIs('student.attendance') ? 'current-page' : '' }}">
                     <i class="fa-solid fa-eye"></i> My Attendance
                 </a>

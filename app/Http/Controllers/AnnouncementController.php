@@ -57,7 +57,7 @@ class AnnouncementController extends Controller
             }
         }
 
-        $announcements = $announcementQuery->paginate(10);
+        $announcements = $announcementQuery->paginate(3);
 
         // Mark announcements as seen for current user using session (single-table design).
         if ($user) {

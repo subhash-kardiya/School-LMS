@@ -38,7 +38,16 @@ class ApplyContextFilters
                 return redirect()->route('settings.index')->with('error', 'Please select or create an academic year to continue.');
             }
 
-            if ($request->isMethod('GET')) {
+            $skipMerge = $request->routeIs(
+                'students.*',
+                'homework.*',
+                'teacher.homework.*',
+                'student.homework.*',
+                'parent.homework.*',
+                'exams.*',
+                'teacher.exams.*'
+            );
+            if ($request->isMethod('GET') && !$skipMerge) {
                 $merge = [];
                 if (!$request->filled('academic_year_id') && session()->has('selected_academic_year_id')) {
                     $merge['academic_year_id'] = session('selected_academic_year_id');
@@ -63,6 +72,11 @@ class ApplyContextFilters
                 ->orderBy('name')
                 ->get();
 
+            if (!$selectedClassId && $classes->isNotEmpty()) {
+                $selectedClassId = (int) $classes->first()->id;
+                session(['selected_class_id' => $selectedClassId]);
+            }
+
             if ($selectedClassId && !$classes->pluck('id')->contains((int) $selectedClassId)) {
                 session()->forget(['selected_class_id', 'selected_section_id']);
                 $selectedClassId = null;
@@ -72,6 +86,10 @@ class ApplyContextFilters
             $sections = collect();
             if ($selectedClassId) {
                 $sections = Section::where('class_id', $selectedClassId)->orderBy('name')->get();
+                if (!$selectedSectionId && $sections->isNotEmpty()) {
+                    $selectedSectionId = (int) $sections->first()->id;
+                    session(['selected_section_id' => $selectedSectionId]);
+                }
                 if ($selectedSectionId && !$sections->pluck('id')->contains((int) $selectedSectionId)) {
                     session()->forget('selected_section_id');
                     $selectedSectionId = null;

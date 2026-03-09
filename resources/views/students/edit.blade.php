@@ -13,8 +13,8 @@
         </div>
 
         
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
+        <div class="card shadow-sm border-0 student-modern-card">
+            <div class="card-body p-4 p-lg-5">
                 <form action="<?php echo e(route('students.update', $student->id)); ?>" method="POST" enctype="multipart/form-data" id="studentEditForm">
                     <?php echo csrf_field(); ?>
                     <?php echo method_field('PUT'); ?>
@@ -25,9 +25,9 @@
                     @endif
 
                     
-                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2"><i class="fas fa-user me-2"></i>Personal
+                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2 student-form-title"><i class="fas fa-user me-2"></i>Personal
                         Details</h5>
-                    <div class="row g-3 mb-4">
+                    <div class="row g-3 mb-4 student-form-block">
                         <div class="col-md-3">
                             <label class="form-label fw-semibold">Student Name</label>
                             <input type="text" name="student_name" class="form-control rounded-3 @error('student_name') is-invalid @enderror"
@@ -148,9 +148,9 @@
                     </div>
 
                     
-                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2"><i
+                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2 student-form-title"><i
                             class="fas fa-graduation-cap me-2"></i>Academic Information</h5>
-                    <div class="row g-3 mb-4">
+                    <div class="row g-3 mb-4 student-form-block">
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Class</label>
                             <select name="class_id" id="class_id" class="form-select rounded-3 @error('class_id') is-invalid @enderror">
@@ -202,9 +202,9 @@
                     </div>
 
                     
-                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2"><i
+                    <h5 class="text-primary fw-bold mb-3 border-bottom pb-2 student-form-title"><i
                             class="fas fa-user me-2"></i>Parent Details</h5>
-                    <div class="row g-3 mb-4">
+                    <div class="row g-3 mb-4 student-form-block">
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Parent Name</label>
                             <input type="text" name="parent_name" class="form-control rounded-3 @error('parent_name') is-invalid @enderror"
@@ -276,6 +276,49 @@
 
 <?php $__env->startPush('css'); ?>
 <link rel="stylesheet" href="<?php echo e(asset('css/resize/student-compact.css')); ?>">
+<style>
+    .student-modern-card {
+        border-radius: 18px !important;
+        overflow: hidden;
+        background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+    }
+
+    .student-form-title {
+        color: #1f3c88 !important;
+        letter-spacing: 0.2px;
+    }
+
+    .student-form-block {
+        margin: 0;
+        padding: 1rem;
+        border-radius: 14px;
+        border: 1px solid #e8eef8;
+        background: #ffffff;
+        box-shadow: 0 2px 10px rgba(18, 42, 86, 0.04);
+    }
+
+    .student-module-compact .form-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #4c5d85;
+        text-transform: uppercase;
+        letter-spacing: .3px;
+    }
+
+    .student-module-compact .form-control,
+    .student-module-compact .form-select {
+        border-radius: 10px;
+        border-color: #d9e2f2;
+        min-height: 40px;
+        background-color: #fcfdff;
+    }
+
+    .student-module-compact .form-control:focus,
+    .student-module-compact .form-select:focus {
+        border-color: #7b9cff;
+        box-shadow: 0 0 0 .2rem rgba(54, 100, 255, .12);
+    }
+</style>
 <?php $__env->stopPush(); ?>
 
 <?php $__env->startPush('scripts'); ?>
@@ -293,7 +336,11 @@
                     $('#section_id').empty().append('<option value="">Select Section</option>');
                     $.each(data, function(_, value) {
                         const selected = oldSectionId && String(value.id) === String(oldSectionId) ? ' selected' : '';
-                        $('#section_id').append('<option value="' + value.id + '"' + selected + '>' + value.name + '</option>');
+                        const full = value.is_full ? ' disabled' : '';
+                        const label = value.is_full
+                            ? value.name + ' (Full ' + value.occupied + '/' + value.capacity + ')'
+                            : value.name + ' (' + value.occupied + '/' + value.capacity + ')';
+                        $('#section_id').append('<option value="' + value.id + '"' + selected + full + '>' + label + '</option>');
                     });
                 });
 

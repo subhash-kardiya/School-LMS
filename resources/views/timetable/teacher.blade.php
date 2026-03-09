@@ -14,7 +14,8 @@
         <div class="card">
             <div class="card-body">
                 @php
-                    $teacherDataRoute = session('role') === 'teacher' ? 'teacher.timetable.data' : 'timetable.teacher.data';
+                    $teacherDataRoute =
+                        session('role') === 'teacher' ? 'teacher.timetable.data' : 'timetable.teacher.data';
                 @endphp
                 @include('timetable.partials.grid', [
                     'dataUrl' => route($teacherDataRoute),
@@ -37,6 +38,7 @@
                         'defaultTeacherId' => $defaultTeacherId ?? null,
                         'currentTeacherId' => $defaultTeacherId ?? null,
                     ],
+                    'timetable' => $timetable ?? [],
                 ])
             </div>
         </div>

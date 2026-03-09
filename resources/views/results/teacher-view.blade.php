@@ -92,8 +92,36 @@
                 </table>
             </div>
         </div>
-        <div class="card-footer">
-            <strong>Message:</strong> {{ $resultMessage }}
+    </div>
+
+    <div class="card res-card mt-3">
+        <div class="card-body">
+            <div class="res-sheet">
+                <div class="res-sheet-head">Result Summary</div>
+                <div class="res-sheet-row">
+                    <div class="res-k">Total Marks</div>
+                    <div class="res-v">{{ number_format($totalMarks, 2) }}</div>
+                    <div class="res-k">Obtained Marks</div>
+                    <div class="res-v">{{ number_format($totalObtained, 2) }}</div>
+                    <div class="res-k">Percentage</div>
+                    <div class="res-v">{{ $displayPercentage }}</div>
+                    <div class="res-k">Grade</div>
+                    <div class="res-v">{{ $displayGrade }}</div>
+                </div>
+                <div class="mt-3 pt-3 border-top">
+                    <div class="d-flex gap-2">
+                        <span class="fw-bold text-muted" style="min-width: 150px;">Marks in Words:</span>
+                        <span class="text-dark">{{ $obtainedInWords }} Only</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 mb-5 text-center">
+        <div class="d-inline-block px-4 py-2 rounded-pill bg-light border">
+            <strong class="text-primary-fancy">Message:</strong> 
+            <span class="text-dark">{{ $resultMessage }}</span>
         </div>
     </div>
 </div>

@@ -4,10 +4,38 @@
 
 @push('css')
     <link rel="stylesheet" href="{{ asset('css/exam-flow-modern.css') }}">
+    <style>
+        .schedule-shell .schedule-filter-card {
+            border: 1px solid #e7edf4;
+            border-radius: 14px;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+            box-shadow: 0 6px 20px rgba(15, 42, 80, 0.06);
+        }
+
+        .schedule-shell .schedule-table-wrap {
+            border: 1px solid #e7edf4;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .schedule-shell .schedule-empty {
+            border: 1px dashed #cdd9e8;
+            border-radius: 12px;
+            background: #f8fbff;
+        }
+
+        .schedule-shell .filter-label {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: #5d6d82;
+        }
+    </style>
 @endpush
 
 @section('content')
-    <div class="container-fluid py-4 exam-flow-modern">
+    <div class="container-fluid py-4 exam-flow-modern schedule-shell res-shell">
         @php
             $sessionRole = strtolower((string) session('role'));
             $scheduleRoute = $sessionRole === 'teacher' ? 'teacher.exams.schedule' : 'exams.schedule';
@@ -18,16 +46,7 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0 flow-title">Exam Schedule</h5>
-                <div class="flow-steps">
-                    <a href="{{ route($examCreateRoute) }}" class="btn btn-sm btn-outline-primary">Exam Create</a>
-                    <a href="{{ route($scheduleRoute) }}" class="btn btn-sm btn-primary">Exam Schedule</a>
-                    @can('marks_entry')
-                        <a href="{{ route($examMarksRoute) }}" class="btn btn-sm btn-outline-secondary">Marks Entry</a>
-                    @endcan
-                    @can('result_view')
-                        <a href="{{ route($examResultsRoute) }}" class="btn btn-sm btn-outline-secondary">Results</a>
-                    @endcan
-                </div>
+                @include('results.partials.print-button')
             </div>
 
             <div class="card-body">
@@ -69,13 +88,13 @@
                             </select>
                         </div>
                         <div class="col-md-3 col-lg-3">
-                            <label for="exam_id" class="form-label">Exam</label>
-                            <select name="exam_id" id="exam_id" class="form-select">
+                            <label for="exam_name" class="form-label">Exam</label>
+                            <select name="exam_name" id="exam_name" class="form-select">
                                 <option value="">Select Exam</option>
                                 @foreach ($examOptions ?? collect() as $opt)
-                                    <option value="{{ $opt->id }}"
-                                        {{ isset($selectedExam) && (string) $selectedExam === (string) $opt->id ? 'selected' : '' }}>
-                                        {{ $opt->name }}
+                                    <option value="{{ $opt }}"
+                                        {{ isset($selectedExamName) && (string) $selectedExamName === (string) $opt ? 'selected' : '' }}>
+                                        {{ $opt }}
                                     </option>
                                 @endforeach
                             </select>
@@ -86,36 +105,109 @@
                             </div>
                         </div>
                     </form>
-                @endif
-                <h5 class="mb-3">Exam List</h5>
-                @if (!($showScheduleData ?? false) && !in_array($sessionRole, ['student', 'parent']))
-                    <div class="text-center py-5 border rounded-3 bg-light-subtle">
-                        <div class="fw-semibold mb-2">No data loaded</div>
-                        <div class="text-muted">Please select class, section and exam to view schedule details.</div>
+                @elseif ($sessionRole === 'parent')
+                    <div class="d-flex justify-content-end ">
+                        <form action="{{ route($scheduleRoute) }}" method="GET"
+                            class="row g-2 align-items-end w-100 w-lg-50" style="max-width:560px;"
+                            id="studentParentExamFilterForm">
+                            <div class="col-6">
+                                <select name="child_id" id="child_id" class="form-select form-select-sm">
+                                    <option value="">Select Child</option>
+                                    @foreach ($parentChildren ?? collect() as $child)
+                                        <option value="{{ $child->id }}"
+                                            data-class="{{ $child->class_id }}"
+                                            data-section="{{ $child->section_id }}"
+                                            {{ (int) ($selectedChildId ?? 0) === (int) $child->id ? 'selected' : '' }}>
+                                            {{ $child->student_name }} ({{ $child->class->name ?? '-' }} -
+                                            {{ $child->section->name ?? '-' }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <select name="exam_name" id="exam_name" class="form-select form-select-sm"
+                                    {{ empty($selectedChildId) ? 'disabled' : '' }}>
+                                    <option value="">Select Exam</option>
+                                    @foreach ($examOptions ?? collect() as $name)
+                                        <option value="{{ $name }}"
+                                            {{ (string) ($selectedExamName ?? '') === (string) $name ? 'selected' : '' }}>
+                                            {{ $name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </form>
                     </div>
                 @else
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-striped align-middle mb-0">
-                            <thead class="table-light">
+                    <div class="d-flex justify-content-end ">
+                        <form action="{{ route($scheduleRoute) }}" method="GET"
+                            class="row g-2 align-items-end w-100 w-lg-50" style="max-width:380px;"
+                            id="studentParentExamFilterForm">
+                            <div class="col-12">
+                                <select name="exam_name" id="exam_name" class="form-select form-select-sm">
+                                    <option value="">Select Exam</option>
+                                    @foreach ($examOptions ?? collect() as $name)
+                                        <option value="{{ $name }}"
+                                            {{ (string) ($selectedExamName ?? '') === (string) $name ? 'selected' : '' }}>
+                                            {{ $name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                @endif
+                <h5 class="mb-3">Exam List</h5>
+                @php
+                    $sortedExams = collect($exams ?? collect())
+                        ->sortBy(function ($exam) {
+                            $date = $exam->start_date ? \Carbon\Carbon::parse($exam->start_date)->format('Y-m-d') : '9999-12-31';
+                            $time = $exam->start_time ? \Carbon\Carbon::parse($exam->start_time)->format('H:i:s') : '23:59:59';
+                            return $date . ' ' . $time;
+                        })
+                        ->values();
+
+                    if (in_array($sessionRole, ['student', 'parent'], true)) {
+                        $sortedExams = $sortedExams
+                            ->unique(fn($exam) => $exam->start_date ? \Carbon\Carbon::parse($exam->start_date)->format('Y-m-d') : null)
+                            ->values();
+                    }
+                @endphp
+                <div class="table-responsive schedule-table-wrap">
+                        <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Exam Name</th>
+                                <th>Class & Section</th>
+                                <th>Subject Name</th>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Room No</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!($showScheduleData ?? false))
                                 <tr>
-                                    <th>Exam Name</th>
-                                    <th>Class & Section</th>
-                                    <th>Subject Name</th>
-                                    <th>Start Date</th>
-                                    <th>End Date</th>
-                                    <th>Time</th>
-                                    <th>Room No</th>
+                                    <td colspan="6" class="text-center text-muted">
+                                        @if (in_array($sessionRole, ['student', 'parent']))
+                                            @if ($sessionRole === 'parent' && empty($selectedChildId))
+                                                Please select child to view schedule details.
+                                            @else
+                                                Please select exam to view schedule details.
+                                            @endif
+                                        @else
+                                            Please select class, section and exam to view schedule details.
+                                        @endif
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($exams as $exam)
+                            @else
+                                @forelse($sortedExams as $exam)
                                     <tr>
                                         <td>{{ $exam->name }}</td>
                                         <td>{{ $exam->class->name ?? '-' }}{{ $exam->section ? ' - ' . $exam->section->name : '' }}
                                         </td>
                                         <td>{{ $exam->subject_name }}</td>
                                         <td>{{ $exam->start_date?->format('Y-m-d') ?? '-' }}</td>
-                                        <td>{{ $exam->end_date?->format('Y-m-d') ?? '-' }}</td>
                                         <td>
                                             @if ($exam->start_time)
                                                 {{ \Carbon\Carbon::parse($exam->start_time)->format('h:i A') }} -
@@ -128,14 +220,14 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="text-center text-muted">No exams found for selected
+                                        <td colspan="6" class="text-center text-muted">No exams found for selected
                                             filters.</td>
                                     </tr>
                                 @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
+                            @endif
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -144,23 +236,41 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            if (['student', 'parent'].includes("{{ $sessionRole }}")) return;
+            if (['student', 'parent'].includes("{{ $sessionRole }}")) {
+                const examField = document.getElementById('exam_name');
+                const childField = document.getElementById('child_id');
+                const studentParentForm = document.getElementById('studentParentExamFilterForm');
+                if (examField && studentParentForm) {
+                    examField.addEventListener('change', function() {
+                        studentParentForm.submit();
+                    });
+                }
+                if (childField && studentParentForm) {
+                    childField.addEventListener('change', function() {
+                        if (examField) {
+                            examField.value = '';
+                        }
+                        studentParentForm.submit();
+                    });
+                }
+                return;
+            }
 
             const form = document.getElementById('scheduleFilterForm');
             if (!form) return;
 
+            const role = "{{ $sessionRole }}";
+            const yearField = document.getElementById('academic_year_id');
             const classField = document.getElementById('class_id');
             const sectionField = document.getElementById('section_id');
-            const yearField = document.getElementById('academic_year_id');
-            const examField = document.getElementById('exam_id');
+            const examField = document.getElementById('exam_name');
 
             const sectionOptions = sectionField ?
                 Array.from(sectionField.options).map(opt => ({
                     value: opt.value,
                     text: opt.textContent,
                     classId: opt.getAttribute('data-class')
-                })) :
-                [];
+                })) : [];
 
             function renderSectionOptions(classId) {
                 if (!sectionField) return;
@@ -185,12 +295,6 @@
                 renderSectionOptions(classField.value || '');
             }
 
-            if (yearField) {
-                yearField.addEventListener('change', function() {
-                    form.submit();
-                });
-            }
-
             if (classField) {
                 classField.addEventListener('change', function() {
                     filterSectionsByClass();
@@ -201,7 +305,12 @@
 
             if (sectionField) {
                 sectionField.addEventListener('change', function() {
-                    if (examField) examField.value = '';
+                    form.submit();
+                });
+            }
+
+            if (yearField) {
+                yearField.addEventListener('change', function() {
                     form.submit();
                 });
             }
@@ -216,3 +325,4 @@
         });
     </script>
 @endpush
+@include('results.partials.print-script')
